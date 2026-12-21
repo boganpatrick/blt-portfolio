@@ -618,13 +618,15 @@ async function main() {
       originalAmount: 150000,
       // The tab states a combined "monthly PTI" of $1,577 rather than
       // separate tax/insurance figures. Amortizing $150,000 @ 7.1759%/30yr
-      // gives P&I ≈ $1,015.74, so the $561.26 remainder is the real combined
-      // tax+insurance — stored in monthlyTaxEscrow since the fields don't
-      // split further; monthlyInsuranceEscrow stays null so the dashboard
-      // still (correctly) flags this as a partial breakdown even though the
-      // PITI total itself is accurate.
-      monthlyTaxEscrow: 561.26,
-      notes: "Rate/term/balance from BLT_Portfolio.xlsx '1139 Division St' tab, which also states a combined monthly PTI of $1,577 — the $561.26 in monthly_tax_escrow is that stated total minus computed P&I, i.e. real combined tax+insurance, not a true tax-only figure (the tab doesn't break it out further).",
+      // gives P&I ≈ $1,015.74, so $561.26 is the real combined escrow.
+      // Insurance is now known from the Steadily renewal declarations
+      // (2026-02-21 to 2027-02-21, $1,288.00/yr = $107.33/mo, first
+      // mortgagee Fay Servicing LLC, paid from escrow per Patrick
+      // 2026-12-21), so taxes are the remainder: $561.26 − $107.33 =
+      // $453.93. The PITI total is unchanged; it's now fully broken out.
+      monthlyTaxEscrow: 453.93,
+      monthlyInsuranceEscrow: 107.33,
+      notes: "Rate/term/balance from BLT_Portfolio.xlsx '1139 Division St' tab, which states a combined monthly PTI of $1,577 (P&I ≈ $1,015.74 + $561.26 escrow). Insurance escrow $107.33/mo = $1,288.00/yr Steadily (Obsidian Insurance) dwelling policy OB3-IN-20630592-01, 2/21/2026-2/21/2027, per 1139_Division_Noblesville_Steadily_declarations_20260221.pdf; first mortgagee/servicer Fay Servicing LLC, loan #0050077279. Tax escrow $453.93/mo is the remainder of the $561.26 (derived, not from a tax bill).",
     },
     {
       propertyId: wash1611.id, currentBalance: 104800, prepayPenaltyTerms: "3-2-1 year/% penalty",

@@ -44,8 +44,13 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
 - **Dashboard**: new "Net Cash Flow (12 mo)" tile in both Total Portfolio (100%) and Patrick &
   Gina's Share (weighted by household % of each entity, so B2 Partners counts 50%). Properties
   table: Cap Rate column removed (still on each property page), replaced by sortable Monthly PITI
-  and Net Cash Flow columns. "PITI partial" flags a loan missing an escrow figure (1139 Division has
-  no insurance escrow on file), which makes that property's cash flow overstated.
+  and Net Cash Flow columns. "PITI partial" flags a loan missing an escrow figure, which makes that
+  property's cash flow overstated.
+- **1139 Division escrow split** (Patrick uploaded the Steadily renewal declarations 2026-12-21; insurance
+  is paid from escrow): the $561.26 combined escrow is now insurance $107.33/mo ($1,288/yr, policy
+  2/21/2026-2/21/2027) + taxes $453.93/mo (the remainder). PITI total unchanged at $1,577; the
+  "partial" flag is gone. Patched in prod with `prod-patches/2026-12-21_1139_division_insurance_escrow.mjs`
+  (backup in `prod-backups/`) and in `seed.ts`.
 - `getNoiByProperty()`'s logic moved into a pure `computeNoiFromRows()` (unchanged results when no
   window is passed); new `computeNetCashFlow()`. Both covered by new tests in `metrics.test.ts`.
 - **Trailing-window proration**: several properties have one Jan-Dec 2025 annual statement. When the
