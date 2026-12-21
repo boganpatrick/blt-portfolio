@@ -6,8 +6,8 @@ type Item = { title: string; detail: string };
 
 const nowNext: Item[] = [
   {
-    title: "1339 Division St cash-out refi",
-    detail: "In process as of late Aug 2026, expected to close within ~30 days. Once it closes: enter real loan terms, and work out the Mike/Household split transition per the B2 Partners capital stack method.",
+    title: "1339 Division St refi — confirm loan terms; pay out the agreed distribution",
+    detail: "Refi closed 10/13/2026 with AmWest Funding Corp ($139,800) and is entered from the ALTA statement. The ALTA doesn't state the rate, term or prepayment terms: 6.125% is back-solved from its prepaid-interest per diem and 30 years is assumed, so confirm both (and any prepay penalty) against the note or Closing Disclosure. The Mike/Household split is worked out and agreed (Acquisition Stack 65.89% / Rehab Stack 34.11% of $130,046.42: Mike $85,690.23, Patrick $22,178.10, Gina $22,178.09; see B2 Partners > Refinance Distributions). Still open: payout timing (2026 vs. after 1/1/2027) pending CPA advice, then mark it paid and record it in QuickBooks.",
   },
   {
     title: "615 Cherry St — confirm final closing figures; rehab + refi still ahead",

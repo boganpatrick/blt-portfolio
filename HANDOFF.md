@@ -1,4 +1,4 @@
-# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-09-22, twenty-fifth pass)
+# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-seventh pass)
 
 > **App name**: Patrick named this app "RPM" (Rental Property Management) on
 > 2026-09-20, then renamed it to "REPP" (Real Estate Portfolio Performance)
@@ -24,6 +24,45 @@
 > (3) if a column addition is genuinely simple, just run the `ALTER TABLE`
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
+
+## Twenty-seventh pass: 1339 Division St refi entered; B2 Partners refi distribution (stack split) recorded
+
+- **1339 Division St's cash-out refi closed 10/13/2026** (AmWest Funding
+  Corp via broker Coast2Coast Mortgage; Meridian Title file 26-20819;
+  `1339_Division_Noblesville_alta_stmt_20261013.pdf`, uploaded by Patrick
+  2026-12-21). From the ALTA: loan $139,800, escrows of $89.91/mo taxes and
+  $90.75/mo insurance, net proceeds $130,721.42 ("Due to Borrower"). **Not
+  on the ALTA**: rate, term, loan type, prepay. Rate entered as 6.125%,
+  back-solved from the $23.46/day prepaid interest (139,800 x 6.125% / 365
+  = 23.459, an exact match); term entered as 360 months (assumed). Both are
+  flagged in `loans.notes` and the backlog for confirmation against the
+  note/Closing Disclosure.
+- **B2 Partners refi distribution recorded**, from Patrick's 12/17/2026
+  email to Yvonne (Dean Dorton, B2's CPA), which Mike replied "looks good"
+  to: Acquisition Stack (Mike) $142,476.72 = 65.89%, Rehab Stack
+  (Household) $73,750.82 = 34.11%, applied to $130,046.42 (net proceeds
+  less a $675 appraisal B2 paid pre-closing) = Mike $85,690.23, Patrick
+  $22,178.10, Gina $22,178.09. **Not paid yet**: Patrick asked the CPA
+  whether to pay out in 2026 or after 1/1/2027. When it's paid, flip
+  `status` to `"paid"` in `src/lib/b2-refi-distributions.ts`.
+  - Stored as a typed constant in `src/lib/b2-refi-distributions.ts`, not
+    a DB table: it's a one-time, member-agreed record, and this avoids a
+    production schema change. A vitest suite
+    (`src/lib/__tests__/b2-refi-distributions.test.ts`) checks the figures
+    tie out (lines sum to stack totals, payouts sum to cash available, each
+    side's payout matches its stack share to the cent).
+  - Shown on `/b2-partners` in a new "Refinance Distributions" section.
+    These agreed stacks include items the QBO-derived Capital Stack table
+    doesn't (vacant holding costs, mileage, refi costs paid pre-closing),
+    so the two tables intentionally don't match. 1339 now follows the
+    standard 50/50 split.
+- **Production DB not yet patched** (this session had no Turso token): the
+  loan row change lives in `seed.ts`, and a one-off idempotent patch script
+  that backs up the touched rows first is saved to the project files at
+  `prod-patches/2026-12-21_1339_division_refi_loan.mjs` (UPDATEs only, no
+  schema change). The distribution section ships with the code and needs
+  no DB change. Until the script runs, production still shows 1339 as
+  cash-financed.
 
 ## Twenty-sixth pass: fixed CapEx History showing draft VARE estimates as done spend; corrected 808 Maumee's rehab total
 
@@ -1246,10 +1285,8 @@ replacement for it. Not started.
   notes, not a closing doc); confirm 1611 S. Washington and 738 S.
   Washington's loans (currently VARE-underwriting-file figures) against
   actual mortgage statements when convenient; and 1339 Division St's
-  cash-out refi, in process and expected to close within ~30 days of
-  2026-08-31 — once it closes, needs real loan terms plus the Mike-split
-  worked out per the B2 Partners stack method (Patrick flagged this as
-  something QBO should help with).
+  refi rate/term (twenty-seventh pass: entered from the ALTA, rate derived
+  and term assumed — confirm against the note).
 - Monthly Rent shown as "est." (738 S. Washington, 2000 S Buckeye, 4076 S
   450 E, 225 S Kingston) is a VARE underwriting projection, not a signed
   lease — replace with real lease data as it's entered. 808 Maumee, 1137
