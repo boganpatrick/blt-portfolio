@@ -26,7 +26,7 @@ const later: Item[] = [
   },
   {
     title: "IRR / full return metrics",
-    detail: "Cap rate, cash-on-cash, and NOI are live on LLC Performance and the main dashboard, built from actual PM statement data. A formal IRR needs a complete cash-flow-plus-exit-value timeline per property, which isn't reliable yet with only a few months of statements on file — revisit once there's more history, or sooner as a rough estimate if useful.",
+    detail: "Cap rate, cash-on-cash, and NOI are live on LLC Performance and each property page (net cash flow and PITI are on the main dashboard), built from actual PM statement data. A formal IRR needs a complete cash-flow-plus-exit-value timeline per property, which isn't reliable yet with only a few months of statements on file — revisit once there's more history, or sooner as a rough estimate if useful.",
   },
   {
     title: "Bank balance / autopay monitoring",

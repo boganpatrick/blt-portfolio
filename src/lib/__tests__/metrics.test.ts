@@ -20,6 +20,9 @@ import {
   computePropertyMetrics,
   computeMetricWarnings,
   resolveCurrentRent,
+  computeNoiFromRows,
+  computeNetCashFlow,
+  MIN_NCF_MONTHS,
 } from "../metrics";
 import type { loans, properties } from "@/db/schema";
 
@@ -251,5 +254,92 @@ describe("resolveCurrentRent", () => {
   it("returns null/null when there's no rent source of any kind", () => {
     const result = resolveCurrentRent({ pmRent: undefined, leaseRent: null, mostRecentLeaseStart: null, estimateRent: null });
     expect(result).toEqual({ amount: null, source: null });
+  });
+});
+
+// ---------- Trailing NOI + net cash flow (added 2026-12-21) ----------
+
+function stmt(ym: string, rent: number, opex: number, endYm = ym) {
+  const [ey, em] = endYm.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(ey, em, 0)).getUTCDate();
+  const periodStart = `${ym}-01`;
+  const periodEnd = `${endYm}-${String(lastDay).padStart(2, "0")}`;
+  return [
+    { propertyId: "p1", group: "Income", amount: rent, periodStart, periodEnd },
+    { propertyId: "p1", group: "Operating Expense", amount: -opex, periodStart, periodEnd },
+  ];
+}
+
+describe("computeNoiFromRows trailing window", () => {
+  // 15 months of $1,000 rent / $200 opex, except the 3 oldest months had
+  // a $5,000 repair each — those should fall outside a 12-month window.
+  const rows = [
+    ...stmt("2025-05", 1000, 5200),
+    ...stmt("2025-06", 1000, 5200),
+    ...stmt("2025-07", 1000, 5200),
+  ];
+  for (let m = 8; m <= 19; m++) {
+    const y = m > 12 ? 2026 : 2025;
+    const mm = m > 12 ? m - 12 : m;
+    rows.push(...stmt(`${y}-${String(mm).padStart(2, "0")}`, 1000, 200));
+  }
+
+  it("averages only the most recent 12 months when trailingMonths=12", () => {
+    const r = computeNoiFromRows(rows, {}, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(12);
+    expect(r.monthlyAvg).toBeCloseTo(800);
+    expect(r.firstMonth).toBe("2025-08");
+    expect(r.lastMonth).toBe("2026-07");
+  });
+
+  it("still averages all history without a window (existing behavior)", () => {
+    const r = computeNoiFromRows(rows, {}).p1;
+    expect(r.months).toBe(15);
+    expect(r.monthlyAvg).toBeCloseTo((12 * 800 + 3 * -4200) / 15);
+  });
+
+  it("respects the in-service date before applying the window", () => {
+    const r = computeNoiFromRows(rows, { p1: "2026-05-01" }, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(3); // May, Jun, Jul 2026
+  });
+
+  it("clips a combined multi-month statement to the window", () => {
+    const combined = [...stmt("2025-06", 4000, 800, "2025-09"), ...stmt("2026-05", 1000, 200)];
+    const r = computeNoiFromRows(combined, {}, { trailingMonths: 12 }).p1;
+    // window is 2025-06..2026-05: all 4 combined months + May 2026 = 5
+    expect(r.months).toBe(5);
+  });
+});
+
+describe("computeNetCashFlow", () => {
+  const noi = { monthlyAvg: 1200, months: 12, opexMonthlyAvg: 300, lastMonth: "2026-07" };
+
+  it("subtracts full PITI (P&I + escrows) from NOI", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 950, pitiComplete: true, hasLoan: true });
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.monthly).toBeCloseTo(250);
+    expect(r.annual).toBeCloseTo(3000);
+    expect(r.pitiPartial).toBe(false);
+  });
+
+  it("treats a property with no loan as NOI = cash flow", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: null, pitiComplete: false, hasLoan: false });
+    expect(r.status === "ok" && r.monthly).toBeCloseTo(1200);
+    expect(r.status === "ok" && r.pitiPartial).toBe(false);
+  });
+
+  it("flags a loan with missing escrow figures as partial", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1000, pitiComplete: false, hasLoan: true });
+    expect(r.status === "ok" && r.pitiPartial).toBe(true);
+  });
+
+  it("refuses to compute from too little history (e.g. one prorated move-in month)", () => {
+    const r = computeNetCashFlow({ trailingNoi: { ...noi, months: MIN_NCF_MONTHS - 1 }, monthlyPiti: 900, pitiComplete: true, hasLoan: true });
+    expect(r.status).toBe("insufficient_history");
+  });
+
+  it("reports no data when there are no PM statements", () => {
+    expect(computeNetCashFlow({ trailingNoi: undefined, monthlyPiti: 900, pitiComplete: true, hasLoan: true }).status).toBe("no_data");
   });
 });

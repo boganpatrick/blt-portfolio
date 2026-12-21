@@ -1,4 +1,4 @@
-# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-seventh pass)
+# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-eighth pass)
 
 > **App name**: Patrick named this app "RPM" (Rental Property Management) on
 > 2026-09-20, then renamed it to "REPP" (Real Estate Portfolio Performance)
@@ -24,6 +24,34 @@
 > (3) if a column addition is genuinely simple, just run the `ALTER TABLE`
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
+
+## Twenty-eighth pass: Net Cash Flow + Monthly PITI on the main dashboard; Cap Rate moved off it
+
+Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going forward").
+
+- **Definition**: net cash flow = NOI − full monthly PITI. NOI (from PM statements) leaves out
+  financing AND property tax/insurance, because those are paid through the lender's escrow, not
+  by the PM (no tax/insurance categories exist in `pm_report_line_items`). So subtracting full
+  PITI, not just P&I, charges tax and insurance exactly once. Capex and owner draws/contributions
+  stay excluded, same as NOI.
+- **Averaging**: NOI is averaged over each property's most recent 12 calendar months of statements
+  (`getTrailingNoiByProperty(12)`; the window ends at that property's own latest statement month,
+  after the in-service-date filter). The "/ yr" figure is the monthly average × 12, i.e. the true
+  trailing-12 total when a full year is on file and an annualized figure (labeled "N mo data")
+  otherwise. Debt service uses **today's** loan payment for every month, so a refi counts going
+  forward. A property needs ≥ 3 in-service months (`MIN_NCF_MONTHS`) to be counted; with fewer
+  (1339 Division: 1 prorated month) or no PM statements (1137 Wayne is self-managed; Cherry and
+  110-112 S. Buckeye are in rehab) it's left out of the totals and named in the footnote.
+- **Dashboard**: new "Net Cash Flow (12 mo)" tile in both Total Portfolio (100%) and Patrick &
+  Gina's Share (weighted by household % of each entity, so B2 Partners counts 50%). Properties
+  table: Cap Rate column removed (still on each property page), replaced by sortable Monthly PITI
+  and Net Cash Flow columns. "PITI partial" flags a loan missing an escrow figure (1139 Division has
+  no insurance escrow on file), which makes that property's cash flow overstated.
+- `getNoiByProperty()`'s logic moved into a pure `computeNoiFromRows()` (unchanged results when no
+  window is passed); new `computeNetCashFlow()`. Both covered by new tests in `metrics.test.ts`.
+- First numbers (prod data, statements through Jul 2026): 8 of 12 properties counted, portfolio
+  about −$1,200/mo (−$14,400/yr); household share about −$680/mo. Heavy repair months (e.g. Kingston
+  June 2026) drive much of it. No DB change in this pass.
 
 ## Twenty-seventh pass: 1339 Division St refi entered; B2 Partners refi distribution (stack split) recorded
 
