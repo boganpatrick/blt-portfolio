@@ -318,23 +318,27 @@ async function main() {
     notes: "Was mid-rehab as of Dec 2025 portfolio snapshot; rehab completed and leased starting 7/22/2026 per lease on file.",
   });
 
-  // 615 Cherry: closed 9/17/2026. Owned by BLT Wildcat LLC. Purchase price
-  // from the DRAFT ALTA settlement statement (202600500); loan terms since
-  // confirmed against the signed Nation Loan Funding LLC term sheet
-  // (8/27/2026) — see loans.notes. Full closing HUD/final settlement
-  // statement still not on file, so treat purchase-side figures as
-  // held-but-not-fully-verified until that arrives (see backlog).
+  // 615 Cherry: closed 9/17/2026. Owned by BLT Wildcat LLC. Purchase-side
+  // figures confirmed 2026-12-20 against the FINAL signed ALTA settlement
+  // statement (615_Cherry_Noblesville_ALTA_statement_20260917.pdf, file#
+  // 202600500, signed by BLT Wildcat LLC 9/17/2026), replacing the earlier
+  // DRAFT. Loan terms per the signed Nation Loan Funding LLC term sheet
+  // (8/27/2026) — see loans.notes.
   const cherry615 = await addProperty({
     address: "615 Cherry", city: "Noblesville", state: "IN",
-    propertyType: "2/1", status: "vacant",
+    // Rehab is under way: the 2026-12-20 rehab plan has $30,974.52 of
+    // actual spend logged against a $40,460 budget, so this is "rehab",
+    // no longer "vacant".
+    propertyType: "2/1", status: "rehab",
     purchasePrice: 169900, purchaseDate: "2026-09-17",
-    // Patrick's own estimate, not confirmed yet — differs from the $42,625
-    // rehab budget baked into the Nation Loan Funding term sheet's
-    // construction-holdback math; that figure stays in loans.notes as the
-    // lender's number, this one is Patrick's current working estimate.
-    rehabBudget: 30000,
+    // From Patrick's rehab plan (VARE_615_Cherry_Noblesville_20261220.xlsx,
+    // Renovation tab): Grand Total budget $40,460 (incl. $3,000
+    // contingency) and Actuals $30,974.52 as of 2026-12-20. Replaces the
+    // earlier unconfirmed ~$30k working estimate. Itemized below in
+    // maintenance_events (confirmed actuals + remaining budget as planned).
+    rehabBudget: 40460, rehabSpentToDate: 30974.52,
     currentEstValue: 190000, currentValueSource: "zillow", currentValueAsOf: "2026-09-20",
-    notes: "Closed 9/17/2026 (BLT Wildcat LLC). Purchase price $169,900 per DRAFT ALTA settlement statement (file# 202600500, Regional First Title Group) — full closing package not yet on file, pending Patrick. Hard money purchase/rehab loan from Nation Loan Funding LLC (see loans.notes for terms) — Patrick plans to rehab (est. $30k, not yet confirmed) and refinance out before the loan's 9-month balloon. Underwriting model on file (VARE_615_Cherry_Noblesville) — that's the pre-purchase projection, not these closing figures.",
+    notes: "Closed 9/17/2026 (BLT Wildcat LLC; seller Shake and Bake LLC). Per the FINAL signed ALTA settlement statement (file# 202600500, Regional First Title Group): purchase price $169,900; loan $180,646 of which $36,231 was held back for construction, so $144,415 funded; buyer closing costs $13,497.51 (lender/broker charges $9,223.51 incl. $765.74 prepaid interest, title/recording/commission $4,274.00); cash in $38,982.51 ($5,000 earnest deposit + $33,982.51 due at closing). Rehab under way per Patrick's rehab plan (VARE_615_Cherry_Noblesville_20261220.xlsx): budget $40,460 incl. $3,000 contingency, $30,974.52 actually spent as of 2026-12-20. Plan is to refinance out of the hard money loan before its 9-month balloon (~June 2027, 9 months from the 9/17/2026 closing); refi terms not yet known.",
   });
 
   // ---------- Property <-> Entity ownership (current + historical, dated) ----------
@@ -378,7 +382,7 @@ async function main() {
     { propertyId: hemlock.id, pmId: crm.id, startDate: "2025-08-27" },
     { propertyId: kingston.id, pmId: crm.id, startDate: "2025-10-03" },
     { propertyId: division1339.id, pmId: crm.id, startDate: "2025-10-01" },
-    // wayneSt: no PM (family arrangement); buckeyeBldg: no PM yet (still rehab); cherry615: closed but no PM/tenant lined up yet.
+    // wayneSt: no PM (family arrangement); buckeyeBldg: no PM yet (still rehab); cherry615: mid-rehab, no PM/tenant lined up yet.
   ]);
 
   // ---------- Units + Leases (from actual lease documents on file) ----------
@@ -582,7 +586,7 @@ async function main() {
       // reads currentBalance, not originalAmount) treat this as a $0-debt,
       // full-equity property — wrong, caught by Patrick 2026-09-21.
       currentBalance: 144415, balanceAsOf: "2026-09-17",
-      notes: "Hard money purchase/rehab loan, per the signed Nation Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then. $180,646 total committed loan = $144,415 initial funding (= current_balance, the actual funded principal) + $36,231 rehab/construction holdback not yet drawn (term sheet's own rehab budget estimate was $42,625; Patrick's current working estimate is $30k, not yet confirmed — see properties.rehabBudget). If/when the holdback is drawn, current_balance should rise accordingly. No prepayment penalty. Other loan costs per the term sheet: 2.75% origination points (~$4,968), $2,495 doc fee, ~$1,641/mo interest payment, ~$37,047 cash to close. Full closing HUD/final settlement statement not yet on file to confirm the term sheet's numbers against.",
+      notes: "Hard money purchase/rehab loan, per the signed Nation Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then (refi terms not yet known). No prepayment penalty. Confirmed against the FINAL signed ALTA settlement statement (file# 202600500, 9/17/2026): $180,646 loan = $144,415 funded at closing (= current_balance) + $36,231 construction holdback not yet drawn. If/when the holdback is drawn, current_balance should rise accordingly. Actual loan costs at closing (ALTA): doc prep $1,995 (term sheet quoted $2,495), valuation $995, NLF origination $1,354.85, Coast2Coast Mortgage broker origination $3,612.92 + processing $500, prepaid interest 9/17-10/1/2026 $765.74 — $9,223.51 total. Note the ALTA names the lender \"National Loan Funding LLC, ISAOA\" while the term sheet says \"Nation Loan Funding LLC\"; kept the term sheet's spelling. Rehab budget is now $40,460 per Patrick's rehab plan (term sheet's own rehab-budget figure was $42,625) — see properties.rehabBudget.",
     },
     // Terms below are the ones we actually have on file so far — pulled from
     // the per-property tabs in BLT_Portfolio.xlsx (2026-08-31 pass). Only
@@ -734,19 +738,22 @@ async function main() {
   // ---------- Underwriting model (from VARE files) ----------
   await db.insert(underwritingModels).values([
     {
+      // Updated 2026-12-20 to Patrick's current rehab plan file
+      // (VARE_615_Cherry_Noblesville_20261220.xlsx), replacing the
+      // 20260815 pre-purchase draft ($169,000 price / $51,010 rehab).
       propertyId: cherry615.id,
-      sourceFile: "VARE_615_Cherry_Noblesville_20260815.xlsx",
-      purchasePrice: 169000,
-      rehabCostBudget: 51010,
+      sourceFile: "VARE_615_Cherry_Noblesville_20261220.xlsx",
+      purchasePrice: 169900,
+      rehabCostBudget: 40460,
       arv: 260000,
       projectedMonthlyRent: 1800,
-      vacancyPct: 0.04,
-      repairPct: 0.04,
-      capexPct: 0.04,
+      vacancyPct: 0.05,
+      repairPct: 0.05,
+      capexPct: 0.05,
       pmFeePct: 0.09,
-      projectedYear1CashFlow: -1345.23,
-      projectedYear1TotalReturn: 21477.28,
-      notes: "Year 1 total return figure is equity growth + cash flow per the underwriting model, not cash flow alone. rehabCostBudget ($51,010) is the VARE file's own DRAFT pre-purchase estimate for planning/underwriting purposes only — it is not actual capex spend and has not been confirmed or committed to. Do not treat it as done or in progress; the real, current working rehab estimate is properties.rehabBudget ($30,000, also not yet confirmed per Patrick) and actual spend belongs in properties.rehabSpentToDate / maintenance_events, both still $0/empty for this property as of 2026-09-22.",
+      projectedYear1CashFlow: -741.35,
+      projectedYear1TotalReturn: 39427.45,
+      notes: "Year 1 total return figure is equity growth + cash flow per the underwriting model, not cash flow alone. rehabCostBudget ($40,460, incl. $3,000 contingency) is the Grand Total of the Renovation tab in Patrick's 2026-12-20 rehab plan; that tab also logs $30,974.52 of actual spend (Actuals column), which is in properties.rehabSpentToDate and itemized in maintenance_events. Projected refi in this file: 60% loan-to-ARV ($156,000) at 7%/30yr, $4,000 closing costs — a planning assumption, not real refi terms. Property tax $2,500/yr and insurance $85.42/mo are also this file's assumptions. Supersedes VARE_615_Cherry_Noblesville_20260815.xlsx (pre-purchase draft: $51,010 rehab).",
     },
     {
       propertyId: maumee808.id,
@@ -928,6 +935,45 @@ async function main() {
       isCapex: true,
       notes: "Check 8003 to Cesario Lopez Ramirez, from BLT_Partners_LLC_Transaction_List_by_Date.csv (BLT Partners LLC checking, account 5200 Repairs & maintenance:5230 Roofing/Exterior repairs) — confirmed by Patrick as 1139 Division St, not to be confused with the similarly-named Cesario Lopez roofing checks in the B2 Partners LLC checking account (Checks 8005/8006, both 1339 Division) or the still-missing ~$3,000 1611 S. Washington one. The rest of that BLT Partners LLC file hasn't been mined for other property-specific capex yet — worth doing if there's more like this in there.",
     },
+  ]);
+
+  // ---------- 615 Cherry St rehab line items (2026-12-20 rehab plan) ----------
+  // From VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab, which
+  // has both a budget (Cost) and an Actuals column. Each line with actual
+  // spend is a confirmed row (isPlanned: false); whatever budget remains on
+  // a line (or the whole line, if nothing's been spent yet) is a planned
+  // row (isPlanned: true), so confirmed + planned == the $40,460 budget
+  // exactly ($30,974.52 spent + $9,485.48 remaining). GC actuals are a
+  // single lump sum in the file, not split per GC line, so the 15 GC lines
+  // are rolled into one row each way. These replace the 35 draft rows from
+  // the 20260815 pre-purchase file that were loaded straight to production.
+  await db.insert(maintenanceEvents).values([
+    { propertyId: cherry615.id, category: "LVP", description: "bsmt", cost: 239, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "other flooring", description: "hall bath floor, and misc tile", cost: 332.02, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "lights", description: "bath light, hall, LR", cost: 75, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "fans", description: null, cost: 140, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "appliances", description: "frig, stove, w/d", cost: 2600, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "toilets", description: null, cost: 80, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "tree trimming", description: "trim large tree in back, small tree in front", cost: 1800, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "General contractor (all GC: line items)", description: "Lump-sum GC actuals: demo/dumpster, electrical, plumbing, drywall, tile, HW floors, carpentry, paint, deck, foundation, shed, exterior, clean, basement", cost: 25708.5, isCapex: true, isPlanned: false, notes: "Actual spend per the Actuals column of VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Exact spend date not on file." },
+    { propertyId: cherry615.id, category: "LVP", description: "Remaining budget ($400 budgeted, $239.00 spent so far)", cost: 161, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "other flooring", description: "Remaining budget ($2,300 budgeted, $332.02 spent so far)", cost: 1967.98, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "lights", description: "Remaining budget ($150 budgeted, $75.00 spent so far)", cost: 75, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "fans", description: "Remaining budget ($150 budgeted, $140.00 spent so far)", cost: 10, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "appliances", description: "Remaining budget ($3,400 budgeted, $2,600.00 spent so far)", cost: 800, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "bathroom vanities", description: null, cost: 400, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "vanity faucets", description: null, cost: 80, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "toilets", description: "Remaining budget ($175 budgeted, $80.00 spent so far)", cost: 95, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "faucets/shower head", description: null, cost: 200, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "shower door", description: null, cost: 400, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "mirrors", description: null, cost: 160, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "towel racks/tp holder", description: null, cost: 25, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "bath fans", description: null, cost: 160, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "hvac vents", description: null, cost: 60, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "blinds", description: null, cost: 120, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "mailbox/numbers", description: null, cost: 100, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "contingency", description: null, cost: 3000, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
+    { propertyId: cherry615.id, category: "General contractor (all GC: line items)", description: "Remaining GC budget ($27,380 budgeted, $25,708.50 spent so far)", cost: 1671.5, isCapex: true, isPlanned: true, notes: "Budgeted but not yet spent per VARE_615_Cherry_Noblesville_20261220.xlsx's Renovation tab (as of 2026-12-20). Planned, not actual spend." },
   ]);
 
   console.log("Seed complete.");

@@ -10,8 +10,8 @@ const nowNext: Item[] = [
     detail: "In process as of late Aug 2026, expected to close within ~30 days. Once it closes: enter real loan terms, and work out the Mike/Household split transition per the B2 Partners capital stack method.",
   },
   {
-    title: "615 Cherry St — confirm final closing figures; rehab + refi still ahead",
-    detail: "Closed 9/17/2026. Loan terms (10.90% interest-only, 9-month term, no prepay penalty) are now confirmed against the signed Nation Loan Funding LLC term sheet, but the ALTA settlement statement on file is still marked DRAFT and the full closing HUD isn't on file yet, so purchase-side figures aren't fully verified. Rehab is estimated at $30k by Patrick but not yet confirmed (the loan's own budgeted rehab figure is $42,625, per the term sheet). Plan is to rehab and refinance out before the loan's 9-month balloon — no refi terms yet.",
+    title: "615 Cherry St — finish rehab, then refinance out of the bridge loan",
+    detail: "Closing figures are now confirmed against the final signed ALTA settlement statement (9/17/2026), and the rehab plan from 12/20/2026 is loaded: $40,460 budget, $30,974.52 spent so far, $9,485.48 remaining. Still open: refinance terms for the Nation Loan Funding hard money loan (10.90% interest-only, $144,415 funded, 9-month balloon due around June 2027) are not known yet. Once the refi closes, add the new loan and retire this one.",
   },
 ];
 

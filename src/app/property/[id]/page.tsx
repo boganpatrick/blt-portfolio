@@ -498,14 +498,14 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           )}
         </section>
 
-        {/* Planned/estimated rehab — draft VARE line items, not yet spent */}
+        {/* Planned/remaining rehab — budgeted line items not yet spent */}
         {plannedCapexEvents.length > 0 && (
           <section>
             <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Planned / Estimated Rehab {<span className="font-normal text-zinc-400">({fmt(totalPlannedCapex)} draft estimate)</span>}
+              Planned / Remaining Rehab {<span className="font-normal text-zinc-400">({fmt(totalPlannedCapex)} not yet spent)</span>}
             </h2>
             <p className="mb-3 text-sm text-amber-700">
-              Draft line items from a VARE underwriting file — planning estimates only, not confirmed or actual spend. Not included in CapEx History above until rehab happens and spend is confirmed.
+              Budgeted line items from the rehab plan that haven&apos;t been spent yet — estimates, not actual spend. Not included in CapEx History above until the spend is confirmed.
             </p>
             <div className="overflow-x-auto rounded-lg border border-amber-200 bg-amber-50">
               <table className="w-full text-sm">

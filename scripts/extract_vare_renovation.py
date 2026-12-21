@@ -42,7 +42,9 @@ FILES = {
     "VARE_5109_Mohawk_Kokomo_DRAFT_20250821.xlsx": "5109 Mohawk",
     "VARE_808_Maumee_Kokomo_20260627.xlsx": "808 Maumee",
     "VARE_1339_Division_Noblesville_20260730.xlsx": "1339 Division St",
-    "VARE_615_Cherry_Noblesville_20260815.xlsx": "615 Cherry",
+    # 615 Cherry is not extracted here anymore: its 2026-12-20 rehab plan has
+    # an Actuals column this extractor doesn't understand, so its line items
+    # are hand-entered in src/db/seed.ts (confirmed vs. planned) instead.
     # Individual VARE files for these three, replacing the withdrawn combined
     # VARE_3_properties_Kokomo_20250624.xlsx.
     "VARE_225_S_Kingston_Kokomo_20250924.xlsx": "225 S Kingston",

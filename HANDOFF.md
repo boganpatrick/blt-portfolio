@@ -25,6 +25,34 @@
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
 
+## 2026-12-20 pass: 615 Cherry St final closing statement + rehab plan
+
+- **Final ALTA settlement statement on file** (`615_Cherry_Noblesville_ALTA_statement_20260917.pdf`,
+  signed by BLT Wildcat LLC 9/17/2026), replacing the DRAFT. Purchase price ($169,900),
+  loan ($180,646), and construction holdback ($36,231, so $144,415 funded) all match what
+  was already entered. New figures now recorded in the property and loan notes: buyer
+  closing costs $13,497.51 (lender/broker $9,223.51 incl. $765.74 prepaid interest;
+  title/recording/commission $4,274.00) and total cash in $38,982.51 ($5,000 deposit +
+  $33,982.51 at closing). The doc prep fee was $1,995, not the term sheet's $2,495. The
+  ALTA spells the lender "National Loan Funding LLC, ISAOA"; the term sheet says "Nation".
+  The term sheet's spelling was kept.
+- **Rehab plan loaded** (`VARE_615_Cherry_Noblesville_20261220.xlsx`): budget $40,460
+  (incl. $3,000 contingency), $30,974.52 actually spent (the Renovation tab's Actuals
+  column). `rehab_budget`/`rehab_spent_to_date` set, status `vacant` → `rehab`,
+  underwriting model switched to this file (ARV $260k, rent $1,800, Y1 CF -$741.35).
+  Line items are now in `seed.ts` (fixing the known gap for this property): 8 confirmed
+  rows (GC actuals are one lump in the file) + 18 `is_planned` rows for remaining
+  budget, summing exactly to $40,460. Cherry was removed from
+  `scripts/extract_vare_renovation.py` since that extractor ignores the Actuals column.
+  The property page's amber section now reads "Planned / Remaining Rehab".
+- **Production NOT patched from this session**: the cloud sandbox can't reach
+  `*.turso.io`. The patch script is at
+  `/mnt/project-files/repp-patches/cherry_615_patch_20261220.mjs` (project files, not
+  the repo). It backs up Cherry's rows to JSON, updates the property/loan/underwriting
+  rows, deletes the 35 superseded 20260815 draft rows, and inserts the 26 new ones.
+  Tested against a local DB and safe to re-run. Run it once with Turso env vars set.
+- Still open: refi terms for the bridge loan (balloon ~June 2027).
+
 ## Twenty-sixth pass: fixed CapEx History showing draft VARE estimates as done spend; corrected 808 Maumee's rehab total
 
 - **Bug: 615 Cherry St's "CapEx History" showed $51,010 as if it were
