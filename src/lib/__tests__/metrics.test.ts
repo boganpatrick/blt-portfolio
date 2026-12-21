@@ -358,3 +358,42 @@ describe("computeNetCashFlow", () => {
     expect(computeNetCashFlow({ trailingNoi: undefined, monthlyPiti: 900, pitiComplete: true, hasLoan: true, inService: true }).status).toBe("no_data");
   });
 });
+
+// Revised method (2026-12-21): Patrick flagged 1339 Division at −$1,449/mo
+// as implausible. These reproduce what drove it.
+describe("computeNoiFromRows: move-in month + big one-time repairs", () => {
+  const row = (ps: string, pe: string, group: string, category: string, amount: number) =>
+    ({ propertyId: "p1", group, category, amount, periodStart: ps, periodEnd: pe });
+
+  it("skips the partial move-in month when skipMoveInMonth is set", () => {
+    const rows = [
+      row("2026-07-01", "2026-07-31", "Income", "Rent Income", 592),             // prorated move-in
+      row("2026-07-01", "2026-07-31", "Operating Expense", "Leasing / Lease Renewal Fee", -1800),
+      row("2026-08-01", "2026-08-31", "Income", "Rent Income", 1800),
+      row("2026-08-01", "2026-08-31", "Operating Expense", "Management Fee", -153),
+    ];
+    const without = computeNoiFromRows(rows, { p1: "2026-07-22" }, { trailingMonths: 12 }).p1;
+    expect(without.months).toBe(2);
+    const withSkip = computeNoiFromRows(rows, { p1: "2026-07-22" }, { trailingMonths: 12, skipMoveInMonth: true }).p1;
+    expect(withSkip.months).toBe(1);
+    expect(withSkip.monthlyAvg).toBeCloseTo(1647);
+  });
+
+  it("keeps the in-service month itself when the service date is the 1st", () => {
+    const rows = [row("2026-08-01", "2026-08-31", "Income", "Rent Income", 1800)];
+    expect(computeNoiFromRows(rows, { p1: "2026-08-01" }, { skipMoveInMonth: true }).p1.months).toBe(1);
+  });
+
+  it("pulls single repairs at/above the threshold out of NOI and reports them", () => {
+    const rows = [
+      row("2026-10-01", "2026-10-31", "Income", "Rent Income", 1800),
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Repairs & Maintenance", -2640), // sewer re-pipe
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Repairs & Maintenance", -385),  // routine call
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Utilities", -1200),             // not a repair category
+    ];
+    const r = computeNoiFromRows(rows, {}, { oneTimeRepairThreshold: 1000 }).p1;
+    expect(r.monthlyAvg).toBeCloseTo(1800 - 385 - 1200);
+    expect(r.oneTimeRepairs).toBeCloseTo(2640);
+    expect(r.oneTimeRepairCount).toBe(1);
+  });
+});

@@ -59,6 +59,31 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
 - **Rehab properties are excluded** (`status` rehab/under_contract → `not_in_service`) even when PM
   statements exist: 615 Cherry and 110-112 S. Buckeye now get CRM statements, but they're holding
   costs, not operating cash flow.
+- **Method revised same day** after Patrick called 1339 (−$1,449/mo) and Kingston (−$960/mo)
+  implausible. Capex/owner draws were already excluded (PM statements have no Capex-group rows; big
+  jobs are all coded Repairs & Maintenance), so the fixes are: (1) skip the partial move-in month
+  (start at the first full month after `put_into_service_date`; 1339's July was $592 prorated rent vs
+  $2,138 of vacant-period utilities, yard and an $1,800 lease-up fee); (2) any single Repairs &
+  Maintenance / Tree Maintenance line of $1,000+ (`ONE_TIME_REPAIR_THRESHOLD`) is pulled out as
+  one-time/capital work and shown as "excl. $X big repairs" under that property's figure;
+  (3) `MIN_NCF_MONTHS` raised 3 → 6. Result (statements through Nov 2026): 8 of 12 counted,
+  portfolio ≈ +$1,100/mo (+$13,200/yr), household ≈ +$1,180/mo (higher than 100% because the
+  negative Kingston is a 50% B2 property). Kingston stays ≈ −$620/mo: owner-paid utilities
+  (~$430/mo) and many sub-$1,000 repairs (~$450/mo) on $1,776/mo average rent collected. 1339 waits
+  for 6 months (4 so far, dominated by a sewer-line problem: ~$5k of plumbing + a $1,200 rent credit).
+- **1139 Division escrow split** (Patrick uploaded the Steadily renewal declarations 2026-12-21; insurance
+  is paid from escrow): the $561.26 combined escrow is now insurance $107.33/mo ($1,288/yr, policy
+  2/21/2026-2/21/2027) + taxes $453.93/mo (the remainder). PITI total unchanged at $1,577; the
+  "partial" flag is gone. Patched in prod with `prod-patches/2026-12-21_1139_division_insurance_escrow.mjs`
+  (backup in `prod-backups/`) and in `seed.ts`.
+- `getNoiByProperty()`'s logic moved into a pure `computeNoiFromRows()` (unchanged results when no
+  window is passed); new `computeNetCashFlow()`. Both covered by new tests in `metrics.test.ts`.
+- **Trailing-window proration**: several properties have one Jan-Dec 2025 annual statement. When the
+  12-month window only overlaps part of such a statement, only that share of its amounts counts
+  (prorated by month). An early version divided a whole year of 1139 Division income by one month.
+- **Rehab properties are excluded** (`status` rehab/under_contract → `not_in_service`) even when PM
+  statements exist: 615 Cherry and 110-112 S. Buckeye now get CRM statements, but they're holding
+  costs, not operating cash flow.
 - Numbers on prod data with statements through Nov 2026 (after the Rentvine pull): 9 of 12
   properties counted, portfolio about −$1,618/mo (−$19,418/yr); household share about −$502/mo.
   Biggest drags: 1339 Division (only 5 months incl. the prorated move-in month and a $3,553 October

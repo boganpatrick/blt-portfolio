@@ -270,7 +270,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     ncfExcluded.length > 0
       ? `; not counted yet: ${ncfExcluded.map((r) => `${r.property.address} (${
         r.netCashFlow.status === "insufficient_history"
-          ? `only ${r.netCashFlow.months} mo of statements since placed in service, need ${MIN_NCF_MONTHS}`
+          ? `only ${r.netCashFlow.months} full mo since placed in service, need ${MIN_NCF_MONTHS}`
           : r.netCashFlow.status === "not_in_service" ? "still in rehab" : "no PM statements"
       })`).join(", ")}`
       : "",
@@ -313,7 +313,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               <div className="text-xs font-normal text-zinc-400">{fmt(totalNcfMonthly)}/mo avg</div>
             </div>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">Net cash flow = NOI minus the full mortgage payment (PITI). {ncfFootnote}</p>
+          <p className="mt-2 text-xs text-zinc-500">Net cash flow = rent minus routine operating expenses minus the full mortgage payment (PITI). Big one-time repairs ($1,000+ each) are left out and listed per property. {ncfFootnote}</p>
         </section>
 
         {/* Household share — same totals, weighted by Patrick & Gina's actual
@@ -424,6 +424,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                           <div className="text-xs font-normal text-zinc-400">
                             {fmt(netCashFlow.annual)} / yr{netCashFlow.months < 12 ? ` · ${netCashFlow.months} mo data` : ""}
                           </div>
+                          {netCashFlow.oneTimeRepairs >= 1 && (
+                            <div className="text-xs font-normal text-zinc-400">excl. {fmt(netCashFlow.oneTimeRepairs)} big repairs</div>
+                          )}
                           {netCashFlow.pitiPartial && <div className="text-xs font-normal text-amber-600">PITI partial</div>}
                         </>
                       ) : netCashFlow.status === "insufficient_history" ? (
