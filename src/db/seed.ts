@@ -314,7 +314,9 @@ async function main() {
     propertyType: "SFH 2/2", status: "leased",
     purchasePrice: 140000, purchaseDate: "2025-10-01",
     rehabCompleteDate: "2026-07-01", putIntoServiceDate: "2026-07-22",
-    currentEstValue: 202000, currentValueSource: "zillow",
+    // Value from the refi appraisal on the 10/13/2026 Closing Disclosure
+    // (was $202,000 Zillow).
+    currentEstValue: 233000, currentValueSource: "appraisal (Oct 2026 refi)", currentValueAsOf: "2026-10-13",
     notes: "Was mid-rehab as of Dec 2025 portfolio snapshot; rehab completed and leased starting 7/22/2026 per lease on file.",
   });
 
@@ -720,20 +722,18 @@ async function main() {
     {
       // Cash-out refi closed 10/13/2026 (AmWest Funding Corp, via broker
       // Coast2Coast Mortgage; Meridian Title file 26-20819), disbursed
-      // 10/14/2026. Per the ALTA settlement statement: loan amount
-      // $139,800; prepaid interest $23.46/day, which back-solves to 6.125%
-      // on a 365-day year (139,800 x 6.125% / 365 = $23.459). Escrows set
-      // up at closing: homeowner's insurance $90.75/mo, property taxes
-      // $89.91/mo. The ALTA doesn't state the note rate, term, loan type or
-      // prepayment terms — 6.125% is derived (exact match to the per diem)
-      // and 30yr is assumed, both pending the note/Closing Disclosure.
+      // 10/14/2026. Terms from the full closing package's Closing
+      // Disclosure and Note: $139,800, 6.125% fixed, 30 years, P&I
+      // $849.44/mo; escrows $89.91/mo taxes + $90.75/mo insurance ($180.66
+      // total). Prepayment penalty addendum: 5/4/3/2/1% of the amount
+      // prepaid in years 1-5 (CD: as high as $6,990).
       propertyId: division1339.id,
-      lender: "AmWest Funding Corp", loanType: "cash-out refi",
+      lender: "AmWest Funding Corp", loanType: "conventional (cash-out refi)", prepayPenaltyTerms: "5/4/3/2/1% of amount prepaid in years 1-5 (as high as $6,990)",
       originalAmount: 139800, originationDate: "2026-10-13",
       rate: 0.06125, termMonths: 360,
       currentBalance: 139800, balanceAsOf: "2026-10-13",
       monthlyTaxEscrow: 89.91, monthlyInsuranceEscrow: 90.75,
-      notes: "Cash-out refi closed 10/13/2026 (AmWest Funding Corp; 1339_Division_Noblesville_alta_stmt_20261013.pdf). Loan amount $139,800 and escrows (taxes $89.91/mo, insurance $90.75/mo) are from the ALTA. Rate 6.125% is back-solved from the ALTA's $23.46/day prepaid interest (exact match on a 365-day year); 30-year term is assumed. Neither is stated on the ALTA, and prepayment terms are unknown, so confirm all three against the note or Closing Disclosure. Net proceeds to B2 Partners: $130,721.42 (received 10/16), to be distributed per the B2 capital stack method (agreed Dec 2026, payout timing pending CPA advice); see src/lib/b2-refi-distributions.ts." },
+      notes: "Cash-out refi closed 10/13/2026 with AmWest Funding Corp. Rate (6.125% fixed), 30-year term, P&I ($849.44/mo), escrows (taxes $89.91/mo, insurance $90.75/mo) and the 5/4/3/2/1 prepayment penalty are confirmed from the Closing Disclosure and Note in 1339_Division_Noblesville_full_closing_package_20261013.pdf. Net proceeds to B2 Partners: $130,721.42 (received 10/16), to be distributed per the B2 capital stack method (agreed Dec 2026, payout timing pending CPA advice); see src/lib/b2-refi-distributions.ts." },
   ]);
 
   // ---------- Underwriting model (from VARE files) ----------

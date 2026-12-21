@@ -29,14 +29,18 @@
 
 - **1339 Division St's cash-out refi closed 10/13/2026** (AmWest Funding
   Corp via broker Coast2Coast Mortgage; Meridian Title file 26-20819;
-  `1339_Division_Noblesville_alta_stmt_20261013.pdf`, uploaded by Patrick
-  2026-12-21). From the ALTA: loan $139,800, escrows of $89.91/mo taxes and
-  $90.75/mo insurance, net proceeds $130,721.42 ("Due to Borrower"). **Not
-  on the ALTA**: rate, term, loan type, prepay. Rate entered as 6.125%,
-  back-solved from the $23.46/day prepaid interest (139,800 x 6.125% / 365
-  = 23.459, an exact match); term entered as 360 months (assumed). Both are
-  flagged in `loans.notes` and the backlog for confirmation against the
-  note/Closing Disclosure.
+  `1339_Division_Noblesville_alta_stmt_20261013.pdf`, then the full
+  121-page closing package `1339_Division_Noblesville_full_closing_package_20261013.pdf`,
+  both uploaded by Patrick 2026-12-21). Confirmed from the Closing
+  Disclosure (pkg p.10), Note (p.23) and Prepayment Penalty Note Addendum
+  (pp.27-28): $139,800, 6.125% fixed, 30 years, conventional (business
+  purpose), P&I $849.44/mo, escrows $89.91/mo taxes + $90.75/mo insurance,
+  prepay penalty 5/4/3/2/1% of the amount prepaid in years 1-5 (CD: as high
+  as $6,990). Net proceeds $130,721.42. The package is a scan with no text
+  layer: find pages by rendering the top strip of each page (pdftoppm)
+  rather than OCRing all 121 (tesseract took ~1.5 min/page here).
+- **1339's value updated to the $233,000 refi appraisal** (CD "Appraised
+  Prop. Value", as of 2026-10-13), replacing the $202,000 Zillow figure.
 - **B2 Partners refi distribution recorded**, from Patrick's 12/17/2026
   email to Yvonne (Dean Dorton, B2's CPA), which Mike replied "looks good"
   to: Acquisition Stack (Mike) $142,476.72 = 65.89%, Rehab Stack
@@ -56,13 +60,14 @@
     doesn't (vacant holding costs, mileage, refi costs paid pre-closing),
     so the two tables intentionally don't match. 1339 now follows the
     standard 50/50 split.
-- **Production DB not yet patched** (this session had no Turso token): the
-  loan row change lives in `seed.ts`, and a one-off idempotent patch script
-  that backs up the touched rows first is saved to the project files at
-  `prod-patches/2026-12-21_1339_division_refi_loan.mjs` (UPDATEs only, no
-  schema change). The distribution section ships with the code and needs
-  no DB change. Until the script runs, production still shows 1339 as
-  cash-financed.
+- **Production DB not yet patched** (cloud sessions can't reach
+  `*.turso.io`): the loan and value changes live in `seed.ts`, and a
+  re-runnable patch script that backs up the touched rows first is in the
+  project files at `prod-patches/2026-12-21_1339_division_refi_loan.mjs`
+  (UPDATEs only, no schema change). Patrick is running it from his own
+  machine. Copy it into the repo root first, because Node resolves
+  `@libsql/client` from the script's own folder. The distribution section
+  ships with the code and needs no DB change.
 
 ## Twenty-sixth pass: fixed CapEx History showing draft VARE estimates as done spend; corrected 808 Maumee's rehab total
 
@@ -1285,8 +1290,7 @@ replacement for it. Not started.
   notes, not a closing doc); confirm 1611 S. Washington and 738 S.
   Washington's loans (currently VARE-underwriting-file figures) against
   actual mortgage statements when convenient; and 1339 Division St's
-  refi rate/term (twenty-seventh pass: entered from the ALTA, rate derived
-  and term assumed — confirm against the note).
+  refi is fully entered and confirmed (twenty-seventh pass).
 - Monthly Rent shown as "est." (738 S. Washington, 2000 S Buckeye, 4076 S
   450 E, 225 S Kingston) is a VARE underwriting projection, not a signed
   lease — replace with real lease data as it's entered. 808 Maumee, 1137
