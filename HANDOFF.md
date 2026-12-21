@@ -1,4 +1,4 @@
-# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-eighth pass)
+# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-ninth pass)
 
 > **App name**: Patrick named this app "RPM" (Rental Property Management) on
 > 2026-09-20, then renamed it to "REPP" (Real Estate Portfolio Performance)
@@ -25,7 +25,7 @@
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
 
-## Twenty-eighth pass: Net Cash Flow + Monthly PITI on the main dashboard; Cap Rate moved off it
+## Twenty-ninth pass: Net Cash Flow + Monthly PITI on the main dashboard; Cap Rate moved off it
 
 Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going forward").
 
@@ -93,6 +93,41 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
   properties counted, portfolio about −$1,618/mo (−$19,418/yr); household share about −$502/mo.
   Biggest drags: 1339 Division (only 5 months incl. the prorated move-in month and a $3,553 October
   repair) and 225 S Kingston (~$9k of repairs + ~$4.9k utilities in 2026). No DB change in this pass.
+
+## Twenty-eighth pass: Aug–Nov 2026 PM statements pulled straight from Rentvine
+
+- **Both PMs run on Rentvine.** CRM Properties: https://crmproperties.rentvine.com/portals/owner/
+  (5 portfolios under one login: B2 Partners, BLT Flats, BLT Mohawk, BLT Washington,
+  BLT Wildcat). T&H Realty: https://threaltyinc.rentvine.com/portals/owner/ (BLT Partners
+  only). One Rentvine account (account.rentvine.com) signs into both.
+- **New retrieval method, no PDFs**: `scripts/rentvine_fetch_snippet.js` runs in the
+  signed-in portal page and reads the portal's own JSON API (`/api/owner/statements`
+  for each statement's balances/totals, `/api/owner/ledger?datePostedMin/Max` for its
+  transactions). Every request needs headers `RV-Portfolio: <portfolioID>` and
+  `RV-Portal: <owner contactID>` (both from `/api/owner/init`), else 403 "Invalid
+  Portal Request". Clicking "Download Files" instead pops a save dialog on Patrick's
+  PC (he asked us not to). `scripts/split_rentvine_json.py` writes one
+  `data/processed/*.json` per statement and refuses any that doesn't reconcile.
+- Verified the ledger method against PDF-parsed July rows already in prod (Wildcat,
+  Washington, T&H July totals match exactly). Line items now carry real posting
+  dates (PDF rent rows had none) and Rentvine's full descriptions.
+- **Imported to prod 2026-12-21**: 23 statements / 323 line items: Mohawk Jul–Nov,
+  Washington/B2/Wildcat/T&H-BLT Partners Aug–Nov, BLT Flats Oct–Nov (first
+  statements; 112 S Buckeye is now on CRM's books). Every statement reconciles
+  beginning + items = ending to the cent; every property label matched. prod now
+  57 statements / 1,162 line items. Backup of the three PM tables taken first:
+  project files `prod-backups/pm_tables_before_rentvine_import_*.json`; the
+  processed JSONs are in project files `pm-statements/processed/`.
+- `import-pm-reports.ts` address matching: "Street"/"Drive" and spelled-out
+  directions now normalize, and a range address ("110-112 S. Buckeye St") matches
+  a label for either number.
+- 110-112 S Buckeye now assigned to CRM Properties (Patrick confirmed 2026-12-21),
+  start 2026-10-01 = first CRM statement period; added in seed.ts and patched in prod.
+  615 Cherry likewise assigned to CRM (Patrick confirmed), start 2026-09-21 = first
+  CRM-paid utility period on the Wildcat statements.
+- Worth Patrick's eyes: B2 Sep has a $7,200 owner contribution
+  ("sewer work", 1339 Division) and Oct/Nov a -$1,200/+$1,200 "Plumbing Issues" rent
+  adjustment at 1339 Division; both imported as-is.
 
 ## Twenty-seventh pass: 1339 Division St refi entered; B2 Partners refi distribution (stack split) recorded
 
