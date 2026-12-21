@@ -384,7 +384,9 @@ async function main() {
     { propertyId: hemlock.id, pmId: crm.id, startDate: "2025-08-27" },
     { propertyId: kingston.id, pmId: crm.id, startDate: "2025-10-03" },
     { propertyId: division1339.id, pmId: crm.id, startDate: "2025-10-01" },
-    // wayneSt: no PM (family arrangement); buckeyeBldg: no PM yet (still rehab); cherry615: mid-rehab, no PM/tenant lined up yet.
+    // Confirmed by Patrick 2026-12-21. Start date = first CRM (BLT Flats) statement period on Rentvine.
+    { propertyId: buckeyeBldg.id, pmId: crm.id, startDate: "2026-10-01", notes: "CRM manages for BLT Flats LLC; start date approximated from first CRM statement (Oct 2026)." },
+    // wayneSt: no PM (family arrangement); cherry615: mid-rehab, no PM/tenant lined up yet.
   ]);
 
   // ---------- Units + Leases (from actual lease documents on file) ----------

@@ -52,8 +52,9 @@
 - `import-pm-reports.ts` address matching: "Street"/"Drive" and spelled-out
   directions now normalize, and a range address ("110-112 S. Buckeye St") matches
   a label for either number.
-- Worth Patrick's eyes: 110-112 S Buckeye's PM column still says "None" although CRM
-  now manages it (BLT Flats statements). B2 Sep has a $7,200 owner contribution
+- 110-112 S Buckeye now assigned to CRM Properties (Patrick confirmed 2026-12-21),
+  start 2026-10-01 = first CRM statement period; added in seed.ts and patched in prod.
+- Worth Patrick's eyes: B2 Sep has a $7,200 owner contribution
   ("sewer work", 1339 Division) and Oct/Nov a -$1,200/+$1,200 "Plumbing Issues" rent
   adjustment at 1339 Division; both imported as-is.
 
