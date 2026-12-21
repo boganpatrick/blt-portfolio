@@ -103,6 +103,7 @@ async function getPortfolio() {
     const warnings = computeMetricWarnings({ property: p, loan, metrics });
     const netCashFlow: NetCashFlow = computeNetCashFlow({
       trailingNoi: trailingNoiByProperty[p.id], monthlyPiti, pitiComplete, hasLoan: !!loan?.currentBalance,
+      inService: p.status !== "rehab" && p.status !== "under_contract",
     });
 
     return { property: p, entity, loan, pm, underwriting, equity, currentRent, rentIsEstimate, rentSource, monthlyPiti, pitiComplete, metrics, warnings, doorCount, netCashFlow };
@@ -270,7 +271,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       ? `; not counted yet: ${ncfExcluded.map((r) => `${r.property.address} (${
         r.netCashFlow.status === "insufficient_history"
           ? `only ${r.netCashFlow.months} mo of statements since placed in service, need ${MIN_NCF_MONTHS}`
-          : "no PM statements"
+          : r.netCashFlow.status === "not_in_service" ? "still in rehab" : "no PM statements"
       })`).join(", ")}`
       : "",
     ".",
@@ -427,6 +428,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                         </>
                       ) : netCashFlow.status === "insufficient_history" ? (
                         <span className="text-xs text-zinc-400">{netCashFlow.months} mo data, need {MIN_NCF_MONTHS}</span>
+                      ) : netCashFlow.status === "not_in_service" ? (
+                        <span className="text-xs text-zinc-400">in rehab</span>
                       ) : (
                         <span className="text-xs text-zinc-400">no PM statements</span>
                       )}

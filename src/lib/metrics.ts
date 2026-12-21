@@ -157,9 +157,13 @@ type NoiSourceRow = { propertyId: string | null; group: string; amount: number; 
 // can be unit-tested without a database. With trailingMonths set, each
 // property only counts the statement activity in the N calendar months
 // ending at its own most recent statement month (after the in-service
-// filter): rows whose period ends before that window are dropped, and the
-// month count is clipped to the window, so a combined multi-month catch-up
-// statement that straddles the window edge doesn't add months outside it.
+// filter). A statement entirely before the window is dropped; a combined
+// multi-month statement that straddles the window edge (e.g. 1139 Division's
+// single Jan-Dec 2025 statement against a Dec 2025-Nov 2026 window) counts
+// only the share of its amounts that falls inside the window, prorated by
+// month (1 of its 12 months there), and only its in-window months count
+// toward the divisor. Without that, a whole year of income would be
+// divided by one month.
 export function computeNoiFromRows(
   rows: NoiSourceRow[],
   serviceDateById: Record<string, string | null | undefined>,
@@ -196,14 +200,14 @@ export function computeNoiFromRows(
   for (const r of eligible) {
     const id = r.propertyId!;
     const windowStart = windowStartById[id];
-    if (windowStart && r.periodEnd.slice(0, 7) < windowStart) continue;
+    const allMonths = monthsInRange(r.periodStart, r.periodEnd);
+    const months = windowStart ? allMonths.filter((ym) => ym >= windowStart) : allMonths;
+    if (months.length === 0) continue;
+    const amount = r.amount * (months.length / allMonths.length);
     if (!byProperty[id]) byProperty[id] = { net: 0, opex: 0, monthsCovered: new Set() };
-    byProperty[id].net += r.amount; // income positive, opex negative — already NOI-signed
-    if (r.group === "Operating Expense") byProperty[id].opex += r.amount;
-    for (const ym of monthsInRange(r.periodStart, r.periodEnd)) {
-      if (windowStart && ym < windowStart) continue;
-      byProperty[id].monthsCovered.add(ym);
-    }
+    byProperty[id].net += amount; // income positive, opex negative — already NOI-signed
+    if (r.group === "Operating Expense") byProperty[id].opex += amount;
+    for (const ym of months) byProperty[id].monthsCovered.add(ym);
   }
 
   const result: Record<string, NoiResult> = {};
@@ -272,6 +276,7 @@ export const MIN_NCF_MONTHS = 3;
 export type NetCashFlow =
   | { status: "ok"; monthly: number; annual: number; months: number; lastMonth: string | null; noiMonthly: number; pitiMonthly: number; pitiPartial: boolean }
   | { status: "insufficient_history"; months: number }
+  | { status: "not_in_service" }
   | { status: "no_data" };
 
 export function computeNetCashFlow(opts: {
@@ -279,8 +284,13 @@ export function computeNetCashFlow(opts: {
   monthlyPiti: number | null;
   pitiComplete: boolean;
   hasLoan: boolean;
+  inService: boolean;
 }): NetCashFlow {
-  const { trailingNoi, monthlyPiti, pitiComplete, hasLoan } = opts;
+  const { trailingNoi, monthlyPiti, pitiComplete, hasLoan, inService } = opts;
+  // A property still in rehab (e.g. 615 Cherry, 110-112 S. Buckeye) can
+  // have PM statements carrying only holding costs; that's investment
+  // spend, not operating cash flow, so it stays out until it's rented.
+  if (!inService) return { status: "not_in_service" };
   if (!trailingNoi) return { status: "no_data" };
   if (trailingNoi.months < MIN_NCF_MONTHS) return { status: "insufficient_history", months: trailingNoi.months };
   const piti = monthlyPiti ?? 0;

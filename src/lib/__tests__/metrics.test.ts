@@ -303,11 +303,22 @@ describe("computeNoiFromRows trailing window", () => {
     expect(r.months).toBe(3); // May, Jun, Jul 2026
   });
 
-  it("clips a combined multi-month statement to the window", () => {
+  it("keeps a combined multi-month statement that sits fully inside the window", () => {
     const combined = [...stmt("2025-06", 4000, 800, "2025-09"), ...stmt("2026-05", 1000, 200)];
     const r = computeNoiFromRows(combined, {}, { trailingMonths: 12 }).p1;
     // window is 2025-06..2026-05: all 4 combined months + May 2026 = 5
     expect(r.months).toBe(5);
+    expect(r.monthlyAvg).toBeCloseTo((3200 + 800) / 5);
+  });
+
+  it("prorates a full-year statement that straddles the window edge (1139 Division bug)", () => {
+    // One Jan-Dec 2025 annual statement ($24k rent, $6k opex) + Jan-Nov 2026 monthly.
+    const rows2 = [...stmt("2025-01", 24000, 6000, "2025-12")];
+    for (let m = 1; m <= 11; m++) rows2.push(...stmt(`2026-${String(m).padStart(2, "0")}`, 2000, 500));
+    const r = computeNoiFromRows(rows2, {}, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(12); // Dec 2025 + Jan-Nov 2026
+    // Only 1/12 of the annual statement (Dec 2025) counts: 1500 NOI, same as every other month.
+    expect(r.monthlyAvg).toBeCloseTo(1500);
   });
 });
 
@@ -315,7 +326,7 @@ describe("computeNetCashFlow", () => {
   const noi = { monthlyAvg: 1200, months: 12, opexMonthlyAvg: 300, lastMonth: "2026-07" };
 
   it("subtracts full PITI (P&I + escrows) from NOI", () => {
-    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 950, pitiComplete: true, hasLoan: true });
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 950, pitiComplete: true, hasLoan: true, inService: true });
     expect(r.status).toBe("ok");
     if (r.status !== "ok") return;
     expect(r.monthly).toBeCloseTo(250);
@@ -324,22 +335,26 @@ describe("computeNetCashFlow", () => {
   });
 
   it("treats a property with no loan as NOI = cash flow", () => {
-    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: null, pitiComplete: false, hasLoan: false });
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: null, pitiComplete: false, hasLoan: false, inService: true });
     expect(r.status === "ok" && r.monthly).toBeCloseTo(1200);
     expect(r.status === "ok" && r.pitiPartial).toBe(false);
   });
 
   it("flags a loan with missing escrow figures as partial", () => {
-    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1000, pitiComplete: false, hasLoan: true });
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1000, pitiComplete: false, hasLoan: true, inService: true });
     expect(r.status === "ok" && r.pitiPartial).toBe(true);
   });
 
   it("refuses to compute from too little history (e.g. one prorated move-in month)", () => {
-    const r = computeNetCashFlow({ trailingNoi: { ...noi, months: MIN_NCF_MONTHS - 1 }, monthlyPiti: 900, pitiComplete: true, hasLoan: true });
+    const r = computeNetCashFlow({ trailingNoi: { ...noi, months: MIN_NCF_MONTHS - 1 }, monthlyPiti: 900, pitiComplete: true, hasLoan: true, inService: true });
     expect(r.status).toBe("insufficient_history");
   });
 
+  it("leaves out a property still in rehab even if it has holding-cost statements", () => {
+    expect(computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1641, pitiComplete: true, hasLoan: true, inService: false }).status).toBe("not_in_service");
+  });
+
   it("reports no data when there are no PM statements", () => {
-    expect(computeNetCashFlow({ trailingNoi: undefined, monthlyPiti: 900, pitiComplete: true, hasLoan: true }).status).toBe("no_data");
+    expect(computeNetCashFlow({ trailingNoi: undefined, monthlyPiti: 900, pitiComplete: true, hasLoan: true, inService: true }).status).toBe("no_data");
   });
 });

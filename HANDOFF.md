@@ -40,8 +40,7 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
   trailing-12 total when a full year is on file and an annualized figure (labeled "N mo data")
   otherwise. Debt service uses **today's** loan payment for every month, so a refi counts going
   forward. A property needs ≥ 3 in-service months (`MIN_NCF_MONTHS`) to be counted; with fewer
-  (1339 Division: 1 prorated month) or no PM statements (1137 Wayne is self-managed; Cherry and
-  110-112 S. Buckeye are in rehab) it's left out of the totals and named in the footnote.
+  or no PM statements (1137 Wayne is self-managed) it's left out of the totals and named in the footnote.
 - **Dashboard**: new "Net Cash Flow (12 mo)" tile in both Total Portfolio (100%) and Patrick &
   Gina's Share (weighted by household % of each entity, so B2 Partners counts 50%). Properties
   table: Cap Rate column removed (still on each property page), replaced by sortable Monthly PITI
@@ -49,9 +48,16 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
   no insurance escrow on file), which makes that property's cash flow overstated.
 - `getNoiByProperty()`'s logic moved into a pure `computeNoiFromRows()` (unchanged results when no
   window is passed); new `computeNetCashFlow()`. Both covered by new tests in `metrics.test.ts`.
-- First numbers (prod data, statements through Jul 2026): 8 of 12 properties counted, portfolio
-  about −$1,200/mo (−$14,400/yr); household share about −$680/mo. Heavy repair months (e.g. Kingston
-  June 2026) drive much of it. No DB change in this pass.
+- **Trailing-window proration**: several properties have one Jan-Dec 2025 annual statement. When the
+  12-month window only overlaps part of such a statement, only that share of its amounts counts
+  (prorated by month). An early version divided a whole year of 1139 Division income by one month.
+- **Rehab properties are excluded** (`status` rehab/under_contract → `not_in_service`) even when PM
+  statements exist: 615 Cherry and 110-112 S. Buckeye now get CRM statements, but they're holding
+  costs, not operating cash flow.
+- Numbers on prod data with statements through Nov 2026 (after the Rentvine pull): 9 of 12
+  properties counted, portfolio about −$1,618/mo (−$19,418/yr); household share about −$502/mo.
+  Biggest drags: 1339 Division (only 5 months incl. the prorated move-in month and a $3,553 October
+  repair) and 225 S Kingston (~$9k of repairs + ~$4.9k utilities in 2026). No DB change in this pass.
 
 ## Twenty-seventh pass: 1339 Division St refi entered; B2 Partners refi distribution (stack split) recorded
 
