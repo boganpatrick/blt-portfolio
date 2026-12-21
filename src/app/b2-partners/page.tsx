@@ -2,6 +2,7 @@ import { db } from "@/db/client";
 import { properties, propertyOwnerships, loans, capitalContributions } from "@/db/schema";
 import { isNull, eq } from "drizzle-orm";
 import { PageHeader } from "@/components/PageNav";
+import { B2_REFI_DISTRIBUTIONS, cashToDistribute, stackShares, householdPayout } from "@/lib/b2-refi-distributions";
 import { getEntityByName, getCurrentOwnershipsByEntity, getNoiByProperty, computePropertyMetrics } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +67,19 @@ async function getB2Data() {
 function fmt(n: number | null | undefined) {
   if (n === null || n === undefined) return "—";
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
+function fmtCents(n: number) {
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function pct(n: number) {
+  return `${(n * 100).toFixed(2)}%`;
+}
+
+function fmtDate(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${m}/${d}/${y}`;
 }
 
 export default async function B2PartnersPage() {
@@ -142,7 +156,7 @@ export default async function B2PartnersPage() {
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Capital Stack (from QuickBooks)</h2>
           <p className="mb-3 text-sm text-zinc-500">
-            Pre-refinance: Acquisition Cash is funded by Mike Bogan (Capital Partner); Rehab Cash is funded 50/50 by Patrick &amp; Gina, tracked here as the Bogan-Rhineberger Household (Operating Partners). Post-refinance, ownership reverts to the standard split shown above.
+            Pre-refinance: Acquisition Cash is funded by Mike Bogan (Capital Partner); Rehab Cash is funded 50/50 by Patrick &amp; Gina, tracked here as the Bogan-Rhineberger Household (Operating Partners). Each property&apos;s stacks are paid back from its first refinance (see Refinance Distributions below); after that it follows the standard split shown above.
           </p>
           <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
             <table className="w-full text-sm">
@@ -177,6 +191,78 @@ export default async function B2PartnersPage() {
           <p className="mt-2 text-sm text-amber-700">
             {needsCleanupCount} transaction{needsCleanupCount === 1 ? "" : "s"} totaling {fmt(Math.abs(needsCleanupTotal))} still need categorizing/posting in QuickBooks itself. The stack totals above already reflect Patrick&apos;s confirmation of the 1339 Division St acquisition wire ($136,043, per the ALTA settlement statement) even though QuickBooks hasn&apos;t been updated to match yet.
           </p>
+        </section>
+
+        {/* Refinance distributions — agreed per-property splits under the stack method */}
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Refinance Distributions</h2>
+          <p className="mb-3 text-sm text-zinc-500">
+            On a property&apos;s first refinance, the net cash-out goes back to the members in proportion to the Acquisition Stack (Mike) and Rehab Stack (Household) that paid for it. After that, the property follows the 50/50 split above. These stacks are the members&apos; agreed figures and include a few items the QuickBooks table above doesn&apos;t (holding costs while vacant, mileage, refi costs paid before closing), so the two won&apos;t match exactly.
+          </p>
+          <div className="space-y-4">
+            {B2_REFI_DISTRIBUTIONS.map((d) => {
+              const { acquisitionPct, rehabPct } = stackShares(d);
+              const cash = cashToDistribute(d);
+              const hh = householdPayout(d);
+              const mike = d.payouts.filter((p) => !p.household).reduce((s, p) => s + p.amount, 0);
+              return (
+                <div key={d.propertyAddress} className="rounded-lg border border-zinc-200 bg-white p-4 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="font-medium">{d.propertyAddress}</div>
+                    <span className={d.status === "paid" ? "rounded bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800" : "rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800"}>
+                      {d.status === "paid" ? "Paid" : "Agreed, not yet paid"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-zinc-500">
+                    Refinanced {fmtDate(d.refiCloseDate)} with {d.lender}, {fmtCents(d.loanAmount)} loan. Net proceeds of {fmtCents(d.netProceedsReceived)} received {fmtDate(d.proceedsReceivedDate)}
+                    {d.deductions.map((x) => `, less ${fmtCents(x.amount)} ${x.label}`).join("")}, leaving {fmtCents(cash)} to distribute.
+                  </p>
+                  <table className="mt-3 w-full">
+                    <thead className="text-left text-xs uppercase tracking-wide text-zinc-500">
+                      <tr>
+                        <th className="py-1">Stack</th>
+                        <th className="py-1 text-right">Stack total</th>
+                        <th className="py-1 text-right">Share</th>
+                        <th className="py-1 text-right">Distribution</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100">
+                      <tr>
+                        <td className="py-1">Acquisition ({d.acquisitionStack.owner})</td>
+                        <td className="py-1 text-right">{fmtCents(d.acquisitionStack.total)}</td>
+                        <td className="py-1 text-right">{pct(acquisitionPct)}</td>
+                        <td className="py-1 text-right font-medium">{fmtCents(mike)}</td>
+                      </tr>
+                      <tr>
+                        <td className="py-1">Rehab ({d.rehabStack.owner})</td>
+                        <td className="py-1 text-right">{fmtCents(d.rehabStack.total)}</td>
+                        <td className="py-1 text-right">{pct(rehabPct)}</td>
+                        <td className="py-1 text-right font-medium">
+                          {fmtCents(hh)}
+                          <span className="block text-xs font-normal text-zinc-500">
+                            {d.payouts.filter((p) => p.household).map((p) => `${p.member.split(" ")[0]} ${fmtCents(p.amount)}`).join(" · ")}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <details className="mt-3 text-zinc-600">
+                    <summary className="cursor-pointer text-xs uppercase tracking-wide text-zinc-500">Stack detail</summary>
+                    <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                      {[d.acquisitionStack, d.rehabStack].map((st, i) => (
+                        <ul key={i} className="space-y-1">
+                          {st.lines.map((l) => (
+                            <li key={l.label} className="flex justify-between gap-3"><span>{l.label}</span><span className="whitespace-nowrap">{fmtCents(l.amount)}</span></li>
+                          ))}
+                        </ul>
+                      ))}
+                    </div>
+                  </details>
+                  <p className="mt-3 text-xs text-zinc-500">{d.statusNote} Source: {d.source}</p>
+                </div>
+              );
+            })}
+          </div>
         </section>
       </main>
     </div>
