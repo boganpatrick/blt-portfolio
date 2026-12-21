@@ -11,7 +11,7 @@ const nowNext: Item[] = [
   },
   {
     title: "615 Cherry St — finish rehab, then refinance out of the bridge loan",
-    detail: "Closing figures are now confirmed against the final signed ALTA settlement statement (9/17/2026), and the rehab plan from 12/20/2026 is loaded: $40,460 budget, $30,974.52 spent so far, $9,485.48 remaining. Still open: refinance terms for the Nation Loan Funding hard money loan (10.90% interest-only, $144,415 funded, 9-month balloon due around June 2027) are not known yet. Once the refi closes, add the new loan and retire this one.",
+    detail: "Closing figures are now confirmed against the final signed ALTA settlement statement (9/17/2026), and the rehab plan from 12/20/2026 is loaded: $40,460 budget, $30,974.52 spent so far, $9,485.48 remaining. Still open: refinance terms for the National Loan Funding hard money loan (10.90% interest-only, $144,415 funded, 9-month balloon due around June 2027) are not known yet. Once the refi closes, add the new loan and retire this one.",
   },
 ];
 

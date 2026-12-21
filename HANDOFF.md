@@ -34,8 +34,8 @@
   closing costs $13,497.51 (lender/broker $9,223.51 incl. $765.74 prepaid interest;
   title/recording/commission $4,274.00) and total cash in $38,982.51 ($5,000 deposit +
   $33,982.51 at closing). The doc prep fee was $1,995, not the term sheet's $2,495. The
-  ALTA spells the lender "National Loan Funding LLC, ISAOA"; the term sheet says "Nation".
-  The term sheet's spelling was kept.
+  Lender name corrected back to "National Loan Funding LLC" (matches the ALTA; Patrick
+  confirmed 2026-12-21). The 23rd pass's "Nation" spelling, taken from the term sheet, was wrong.
 - **Rehab plan loaded** (`VARE_615_Cherry_Noblesville_20261220.xlsx`): budget $40,460
   (incl. $3,000 contingency), $30,974.52 actually spent (the Renovation tab's Actuals
   column). `rehab_budget`/`rehab_spent_to_date` set, status `vacant` → `rehab`,

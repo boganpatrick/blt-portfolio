@@ -322,7 +322,7 @@ async function main() {
   // figures confirmed 2026-12-20 against the FINAL signed ALTA settlement
   // statement (615_Cherry_Noblesville_ALTA_statement_20260917.pdf, file#
   // 202600500, signed by BLT Wildcat LLC 9/17/2026), replacing the earlier
-  // DRAFT. Loan terms per the signed Nation Loan Funding LLC term sheet
+  // DRAFT. Loan terms per the signed National Loan Funding LLC term sheet
   // (8/27/2026) — see loans.notes.
   const cherry615 = await addProperty({
     address: "615 Cherry", city: "Noblesville", state: "IN",
@@ -563,14 +563,15 @@ async function main() {
   // ---------- Loans (from portfolio workbook "mortgage balance") ----------
   await db.insert(loans).values([
     {
-      // Confirmed 2026-09-20 against the signed Nation Loan Funding LLC
+      // Confirmed 2026-09-20 against the signed National Loan Funding LLC
       // term sheet (615_Cherry_Street-TermSheet-352758, dated 8/27/2026) —
       // supersedes the earlier 6.125%/30yr DSCR-style guess entirely. This
       // is a hard money purchase/rehab bridge loan, not a DSCR loan: 9-month
       // term, interest-only, balloon due at maturity. Patrick plans to
-      // rehab and refinance out before then. Note the lender's name is
-      // "Nation Loan Funding LLC" (no "-al"), corrected from earlier notes.
-      propertyId: cherry615.id, lender: "Nation Loan Funding LLC", loanType: "hard money",
+      // rehab and refinance out before then. Lender is "National Loan
+      // Funding LLC", confirmed by Patrick 2026-12-21 (matches the final
+      // ALTA); the term sheet's "Nation" spelling was the typo.
+      propertyId: cherry615.id, lender: "National Loan Funding LLC", loanType: "hard money",
       originalAmount: 180646, originationDate: "2026-09-17",
       rate: 0.109, termMonths: 9, interestOnly: true,
       // interestOnly is essential here — without it, monthlyPrincipalAndInterest()
@@ -586,7 +587,7 @@ async function main() {
       // reads currentBalance, not originalAmount) treat this as a $0-debt,
       // full-equity property — wrong, caught by Patrick 2026-09-21.
       currentBalance: 144415, balanceAsOf: "2026-09-17",
-      notes: "Hard money purchase/rehab loan, per the signed Nation Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then (refi terms not yet known). No prepayment penalty. Confirmed against the FINAL signed ALTA settlement statement (file# 202600500, 9/17/2026): $180,646 loan = $144,415 funded at closing (= current_balance) + $36,231 construction holdback not yet drawn. If/when the holdback is drawn, current_balance should rise accordingly. Actual loan costs at closing (ALTA): doc prep $1,995 (term sheet quoted $2,495), valuation $995, NLF origination $1,354.85, Coast2Coast Mortgage broker origination $3,612.92 + processing $500, prepaid interest 9/17-10/1/2026 $765.74 — $9,223.51 total. Note the ALTA names the lender \"National Loan Funding LLC, ISAOA\" while the term sheet says \"Nation Loan Funding LLC\"; kept the term sheet's spelling. Rehab budget is now $40,460 per Patrick's rehab plan (term sheet's own rehab-budget figure was $42,625) — see properties.rehabBudget.",
+      notes: "Hard money purchase/rehab loan, per the signed National Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then (refi terms not yet known). No prepayment penalty. Confirmed against the FINAL signed ALTA settlement statement (file# 202600500, 9/17/2026): $180,646 loan = $144,415 funded at closing (= current_balance) + $36,231 construction holdback not yet drawn. If/when the holdback is drawn, current_balance should rise accordingly. Actual loan costs at closing (ALTA): doc prep $1,995 (term sheet quoted $2,495), valuation $995, NLF origination $1,354.85, Coast2Coast Mortgage broker origination $3,612.92 + processing $500, prepaid interest 9/17-10/1/2026 $765.74 — $9,223.51 total. Lender name is National Loan Funding LLC (per the ALTA, confirmed by Patrick 2026-12-21). Rehab budget is now $40,460 per Patrick's rehab plan (term sheet's own rehab-budget figure was $42,625) — see properties.rehabBudget.",
     },
     // Terms below are the ones we actually have on file so far — pulled from
     // the per-property tabs in BLT_Portfolio.xlsx (2026-08-31 pass). Only
