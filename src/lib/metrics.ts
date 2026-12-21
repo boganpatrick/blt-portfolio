@@ -137,7 +137,12 @@ export function resolveCurrentRent(opts: {
 // NOI down in a way that doesn't reflect ongoing performance. A property
 // with no putIntoServiceDate on file yet keeps all its periods, same as
 // before.
-export type NoiResult = { monthlyAvg: number; months: number; opexMonthlyAvg: number | null };
+export type NoiResult = {
+  monthlyAvg: number; months: number; opexMonthlyAvg: number | null; firstMonth?: string | null; lastMonth?: string | null;
+  // Only set when oneTimeRepairThreshold is used: the big repair items
+  // pulled out of monthlyAvg (positive = dollars spent), and how many.
+  oneTimeRepairs?: number; oneTimeRepairCount?: number;
+};
 
 function monthsInRange(periodStart: string, periodEnd: string): string[] {
   let [y, m] = periodStart.split("-").map(Number);
@@ -151,11 +156,121 @@ function monthsInRange(periodStart: string, periodEnd: string): string[] {
   return months;
 }
 
-export async function getNoiByProperty(): Promise<Record<string, NoiResult>> {
+type NoiSourceRow = { propertyId: string | null; group: string; category?: string | null; amount: number; periodStart: string; periodEnd: string };
+
+// Repair categories whose single large items are treated as one-time /
+// capital work rather than routine upkeep when oneTimeRepairThreshold is set.
+const ONE_TIME_REPAIR_CATEGORIES = new Set(["Repairs & Maintenance", "Tree Maintenance"]);
+
+// "YYYY-MM-DD" -> the first full calendar month on or after it, as "YYYY-MM-01".
+function firstFullMonthFrom(date: string): string {
+  let [y, m] = date.split("-").map(Number);
+  const d = Number(date.slice(8, 10));
+  if (d > 1) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  return `${y}-${String(m).padStart(2, "0")}-01`;
+}
+
+// Pure core of getNoiByProperty / getTrailingNoiByProperty, split out so it
+// can be unit-tested without a database. With trailingMonths set, each
+// property only counts the statement activity in the N calendar months
+// ending at its own most recent statement month (after the in-service
+// filter). A statement entirely before the window is dropped; a combined
+// multi-month statement that straddles the window edge (e.g. 1139 Division's
+// single Jan-Dec 2025 statement against a Dec 2025-Nov 2026 window) counts
+// only the share of its amounts that falls inside the window, prorated by
+// month (1 of its 12 months there), and only its in-window months count
+// toward the divisor. Without that, a whole year of income would be
+// divided by one month.
+//
+// skipMoveInMonth: start at the first FULL month after the in-service date,
+// dropping the partial move-in month (prorated rent plus vacant-period
+// utilities, yard care and the one-time lease-up fee — e.g. 1339 Division's
+// July 2026: $592 rent against $2,138 of costs).
+// oneTimeRepairThreshold: a single repair line at or above this amount is
+// treated as one-time/capital work (new ground rod, re-piped sewer line, a
+// bathroom floor) and left out of monthlyAvg, but totaled in oneTimeRepairs
+// so callers can still show it. Routine repairs below it stay in.
+export function computeNoiFromRows(
+  rows: NoiSourceRow[],
+  serviceDateById: Record<string, string | null | undefined>,
+  opts: { trailingMonths?: number; skipMoveInMonth?: boolean; oneTimeRepairThreshold?: number } = {},
+): Record<string, NoiResult> {
+  const eligible = rows.filter((r) => {
+    if (!r.propertyId) return false;
+    if (r.group !== "Income" && r.group !== "Operating Expense") return false;
+    const serviceDate = serviceDateById[r.propertyId];
+    return !(serviceDate && r.periodEnd < serviceDate);
+  });
+
+  // Earliest "YYYY-MM" kept per property, when a trailing window applies.
+  const windowStartById: Record<string, string> = {};
+  if (opts.trailingMonths) {
+    const latestById: Record<string, string> = {};
+    for (const r of eligible) {
+      const ym = r.periodEnd.slice(0, 7);
+      if (!latestById[r.propertyId!] || ym > latestById[r.propertyId!]) latestById[r.propertyId!] = ym;
+    }
+    for (const [id, ym] of Object.entries(latestById)) {
+      let [y, m] = ym.split("-").map(Number);
+      m -= opts.trailingMonths - 1;
+      while (m < 1) { m += 12; y -= 1; }
+      windowStartById[id] = `${y}-${String(m).padStart(2, "0")}`;
+    }
+  }
+
+  // monthsCovered is the union of every "YYYY-MM" any statement period
+  // touches for that property — overlapping or duplicate-spanning periods
+  // (different entities/PMs reporting the same real months) collapse
+  // automatically since it's a Set.
+  const byProperty: Record<string, { net: number; opex: number; oneTime: number; oneTimeCount: number; monthsCovered: Set<string> }> = {};
+  for (const r of eligible) {
+    const id = r.propertyId!;
+    const windowStart = windowStartById[id];
+    const serviceDate = serviceDateById[id];
+    // With skipMoveInMonth, months before the first full in-service month
+    // are cut the same way as months before the window: a statement that
+    // straddles that line keeps only its prorated share.
+    const floor = opts.skipMoveInMonth && serviceDate ? firstFullMonthFrom(serviceDate).slice(0, 7) : null;
+    const allMonths = monthsInRange(r.periodStart, r.periodEnd);
+    const months = allMonths.filter((ym) => (!windowStart || ym >= windowStart) && (!floor || ym >= floor));
+    if (months.length === 0) continue;
+    const amount = r.amount * (months.length / allMonths.length);
+    if (!byProperty[id]) byProperty[id] = { net: 0, opex: 0, oneTime: 0, oneTimeCount: 0, monthsCovered: new Set() };
+    for (const ym of months) byProperty[id].monthsCovered.add(ym);
+    if (
+      opts.oneTimeRepairThreshold !== undefined && r.category && ONE_TIME_REPAIR_CATEGORIES.has(r.category)
+      && -r.amount >= opts.oneTimeRepairThreshold
+    ) {
+      byProperty[id].oneTime += -amount;
+      byProperty[id].oneTimeCount += 1;
+      continue;
+    }
+    byProperty[id].net += amount; // income positive, opex negative — already NOI-signed
+    if (r.group === "Operating Expense") byProperty[id].opex += amount;
+  }
+
+  const result: Record<string, NoiResult> = {};
+  for (const [propertyId, { net, opex, oneTime, oneTimeCount, monthsCovered }] of Object.entries(byProperty)) {
+    const months = Math.max(monthsCovered.size, 1);
+    const sorted = [...monthsCovered].sort();
+    result[propertyId] = {
+      monthlyAvg: net / months,
+      months,
+      opexMonthlyAvg: -(opex / months),
+      firstMonth: sorted[0] ?? null,
+      lastMonth: sorted[sorted.length - 1] ?? null,
+      ...(opts.oneTimeRepairThreshold !== undefined ? { oneTimeRepairs: oneTime, oneTimeRepairCount: oneTimeCount } : {}),
+    };
+  }
+  return result;
+}
+
+async function loadNoiInputs() {
   const rows = await db
     .select({
       propertyId: pmReportLineItems.propertyId,
       group: normalizedCategories.group,
+      category: normalizedCategories.name,
       amount: pmReportLineItems.amount,
       periodStart: pmReports.periodStart,
       periodEnd: pmReports.periodEnd,
@@ -166,30 +281,88 @@ export async function getNoiByProperty(): Promise<Record<string, NoiResult>> {
 
   const propRows = await db.select({ id: properties.id, putIntoServiceDate: properties.putIntoServiceDate }).from(properties);
   const serviceDateById: Record<string, string | null> = Object.fromEntries(propRows.map((p) => [p.id, p.putIntoServiceDate]));
+  return { rows: rows as NoiSourceRow[], serviceDateById };
+}
 
-  type Row = { propertyId: string | null; group: string; amount: number; periodStart: string; periodEnd: string };
-  // monthsCovered is the union of every "YYYY-MM" any statement period
-  // touches for that property — overlapping or duplicate-spanning periods
-  // (different entities/PMs reporting the same real months) collapse
-  // automatically since it's a Set.
-  const byProperty: Record<string, { net: number; opex: number; monthsCovered: Set<string> }> = {};
-  for (const r of rows as Row[]) {
-    if (!r.propertyId) continue;
-    if (r.group !== "Income" && r.group !== "Operating Expense") continue;
-    const serviceDate = serviceDateById[r.propertyId];
-    if (serviceDate && r.periodEnd < serviceDate) continue;
-    if (!byProperty[r.propertyId]) byProperty[r.propertyId] = { net: 0, opex: 0, monthsCovered: new Set() };
-    byProperty[r.propertyId].net += r.amount; // income positive, opex negative — already NOI-signed
-    if (r.group === "Operating Expense") byProperty[r.propertyId].opex += r.amount;
-    for (const ym of monthsInRange(r.periodStart, r.periodEnd)) byProperty[r.propertyId].monthsCovered.add(ym);
-  }
+export async function getNoiByProperty(): Promise<Record<string, NoiResult>> {
+  const { rows, serviceDateById } = await loadNoiInputs();
+  return computeNoiFromRows(rows, serviceDateById);
+}
 
-  const result: Record<string, NoiResult> = {};
-  for (const [propertyId, { net, opex, monthsCovered }] of Object.entries(byProperty)) {
-    const months = Math.max(monthsCovered.size, 1);
-    result[propertyId] = { monthlyAvg: net / months, months, opexMonthlyAvg: -(opex / months) };
-  }
-  return result;
+// Single repair items this size or larger count as one-time/capital work
+// in net cash flow, not routine operating cost.
+export const ONE_TIME_REPAIR_THRESHOLD = 1000;
+
+// Operating NOI over each property's most recent 12 months of statements
+// (or fewer, if it hasn't been in service that long) — the basis for net
+// cash flow. Skips the partial move-in month and pulls big one-time
+// repairs out (reported separately in oneTimeRepairs).
+export async function getTrailingNoiByProperty(trailingMonths = 12): Promise<Record<string, NoiResult>> {
+  const { rows, serviceDateById } = await loadNoiInputs();
+  return computeNoiFromRows(rows, serviceDateById, {
+    trailingMonths, skipMoveInMonth: true, oneTimeRepairThreshold: ONE_TIME_REPAIR_THRESHOLD,
+  });
+}
+
+// ---------- Net cash flow ----------
+//
+// Net cash flow = NOI − the full monthly mortgage payment (P&I plus the
+// tax and insurance escrows). NOI from the PM statements leaves out
+// financing, and it also leaves out property tax and insurance: those are
+// paid through the lender's escrow, not by the PM, so they never show up
+// as PM statement expenses. Subtracting full PITI (not just P&I) is what
+// charges them once and only once.
+//
+// Only computed from ACTUAL PM statement NOI (never the VARE projection),
+// and only once a property has at least MIN_NCF_MONTHS full months of
+// in-service statements. Revised 2026-12-21 after Patrick flagged 1339
+// Division (−$1,449/mo) and Kingston (−$960/mo) as implausible: the first
+// cut counted the partial move-in month, treated a $2,640 sewer re-pipe as
+// routine upkeep, and annualized 1339 from 4-5 months. Now: the move-in
+// month is skipped, single repair items ≥ ONE_TIME_REPAIR_THRESHOLD are
+// pulled out as one-time/capital work (reported alongside, not hidden),
+// and 6 months are required.
+// The 12-month figure is the trailing-12 total when a full year is on file,
+// otherwise the monthly average × 12 (labeled "annualized" by callers).
+// Debt service uses today's loan payment for every month, so a recent refi
+// is reflected going forward rather than blended with the old loan.
+export const MIN_NCF_MONTHS = 6;
+
+export type NetCashFlow =
+  | { status: "ok"; monthly: number; annual: number; months: number; lastMonth: string | null; noiMonthly: number; pitiMonthly: number; pitiPartial: boolean; oneTimeRepairs: number }
+  | { status: "insufficient_history"; months: number }
+  | { status: "not_in_service" }
+  | { status: "no_data" };
+
+export function computeNetCashFlow(opts: {
+  trailingNoi: NoiResult | undefined;
+  monthlyPiti: number | null;
+  pitiComplete: boolean;
+  hasLoan: boolean;
+  inService: boolean;
+}): NetCashFlow {
+  const { trailingNoi, monthlyPiti, pitiComplete, hasLoan, inService } = opts;
+  // A property still in rehab (e.g. 615 Cherry, 110-112 S. Buckeye) can
+  // have PM statements carrying only holding costs; that's investment
+  // spend, not operating cash flow, so it stays out until it's rented.
+  if (!inService) return { status: "not_in_service" };
+  if (!trailingNoi) return { status: "no_data" };
+  if (trailingNoi.months < MIN_NCF_MONTHS) return { status: "insufficient_history", months: trailingNoi.months };
+  const piti = monthlyPiti ?? 0;
+  const monthly = trailingNoi.monthlyAvg - piti;
+  return {
+    status: "ok",
+    monthly,
+    annual: monthly * 12,
+    months: trailingNoi.months,
+    lastMonth: trailingNoi.lastMonth ?? null,
+    noiMonthly: trailingNoi.monthlyAvg,
+    oneTimeRepairs: trailingNoi.oneTimeRepairs ?? 0,
+    pitiMonthly: piti,
+    // A loan missing an escrow figure (or rate) means some of tax/insurance
+    // or P&I isn't being subtracted, so cash flow is overstated.
+    pitiPartial: hasLoan && !pitiComplete,
+  };
 }
 
 export function monthlyPrincipalAndInterest(loan: typeof loans.$inferSelect | undefined): { value: number; known: boolean } {
@@ -451,4 +624,5 @@ export const METRIC_TOOLTIPS = {
   dscr: "Debt Service Coverage Ratio — annualized NOI ÷ annual PITI. Above 1.0 means rental income covers the mortgage payment; lenders typically want 1.2+. Projected when there's no actual NOI yet.",
   appreciation: "Change in estimated value since purchase, as a percentage of the original purchase price.",
   purchased: "Purchase price and closing date.",
+  netCashFlow: "Net Cash Flow — what's left each month after operating expenses AND the mortgage: NOI (rent minus PM-statement expenses) minus the full monthly PITI payment (principal, interest, and escrowed property tax and insurance, which the PM statements don't include). Averaged over the most recent 12 months of PM statements (fewer if the property hasn't been in service a year; needs at least 6 full months, and the partial move-in month is skipped). Big one-time repairs (any single repair of $1,000+) are treated as capital work and shown separately, not counted; routine repairs are counted. Owner draws/contributions are excluded. Uses today's loan payment, so a recent refi counts going forward.",
 } as const;

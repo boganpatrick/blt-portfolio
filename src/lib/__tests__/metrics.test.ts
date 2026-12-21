@@ -20,6 +20,9 @@ import {
   computePropertyMetrics,
   computeMetricWarnings,
   resolveCurrentRent,
+  computeNoiFromRows,
+  computeNetCashFlow,
+  MIN_NCF_MONTHS,
 } from "../metrics";
 import type { loans, properties } from "@/db/schema";
 
@@ -251,5 +254,146 @@ describe("resolveCurrentRent", () => {
   it("returns null/null when there's no rent source of any kind", () => {
     const result = resolveCurrentRent({ pmRent: undefined, leaseRent: null, mostRecentLeaseStart: null, estimateRent: null });
     expect(result).toEqual({ amount: null, source: null });
+  });
+});
+
+// ---------- Trailing NOI + net cash flow (added 2026-12-21) ----------
+
+function stmt(ym: string, rent: number, opex: number, endYm = ym) {
+  const [ey, em] = endYm.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(ey, em, 0)).getUTCDate();
+  const periodStart = `${ym}-01`;
+  const periodEnd = `${endYm}-${String(lastDay).padStart(2, "0")}`;
+  return [
+    { propertyId: "p1", group: "Income", amount: rent, periodStart, periodEnd },
+    { propertyId: "p1", group: "Operating Expense", amount: -opex, periodStart, periodEnd },
+  ];
+}
+
+describe("computeNoiFromRows trailing window", () => {
+  // 15 months of $1,000 rent / $200 opex, except the 3 oldest months had
+  // a $5,000 repair each — those should fall outside a 12-month window.
+  const rows = [
+    ...stmt("2025-05", 1000, 5200),
+    ...stmt("2025-06", 1000, 5200),
+    ...stmt("2025-07", 1000, 5200),
+  ];
+  for (let m = 8; m <= 19; m++) {
+    const y = m > 12 ? 2026 : 2025;
+    const mm = m > 12 ? m - 12 : m;
+    rows.push(...stmt(`${y}-${String(mm).padStart(2, "0")}`, 1000, 200));
+  }
+
+  it("averages only the most recent 12 months when trailingMonths=12", () => {
+    const r = computeNoiFromRows(rows, {}, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(12);
+    expect(r.monthlyAvg).toBeCloseTo(800);
+    expect(r.firstMonth).toBe("2025-08");
+    expect(r.lastMonth).toBe("2026-07");
+  });
+
+  it("still averages all history without a window (existing behavior)", () => {
+    const r = computeNoiFromRows(rows, {}).p1;
+    expect(r.months).toBe(15);
+    expect(r.monthlyAvg).toBeCloseTo((12 * 800 + 3 * -4200) / 15);
+  });
+
+  it("respects the in-service date before applying the window", () => {
+    const r = computeNoiFromRows(rows, { p1: "2026-05-01" }, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(3); // May, Jun, Jul 2026
+  });
+
+  it("keeps a combined multi-month statement that sits fully inside the window", () => {
+    const combined = [...stmt("2025-06", 4000, 800, "2025-09"), ...stmt("2026-05", 1000, 200)];
+    const r = computeNoiFromRows(combined, {}, { trailingMonths: 12 }).p1;
+    // window is 2025-06..2026-05: all 4 combined months + May 2026 = 5
+    expect(r.months).toBe(5);
+    expect(r.monthlyAvg).toBeCloseTo((3200 + 800) / 5);
+  });
+
+  it("prorates a full-year statement that straddles the window edge (1139 Division bug)", () => {
+    // One Jan-Dec 2025 annual statement ($24k rent, $6k opex) + Jan-Nov 2026 monthly.
+    const rows2 = [...stmt("2025-01", 24000, 6000, "2025-12")];
+    for (let m = 1; m <= 11; m++) rows2.push(...stmt(`2026-${String(m).padStart(2, "0")}`, 2000, 500));
+    const r = computeNoiFromRows(rows2, {}, { trailingMonths: 12 }).p1;
+    expect(r.months).toBe(12); // Dec 2025 + Jan-Nov 2026
+    // Only 1/12 of the annual statement (Dec 2025) counts: 1500 NOI, same as every other month.
+    expect(r.monthlyAvg).toBeCloseTo(1500);
+  });
+});
+
+describe("computeNetCashFlow", () => {
+  const noi = { monthlyAvg: 1200, months: 12, opexMonthlyAvg: 300, lastMonth: "2026-07" };
+
+  it("subtracts full PITI (P&I + escrows) from NOI", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 950, pitiComplete: true, hasLoan: true, inService: true });
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.monthly).toBeCloseTo(250);
+    expect(r.annual).toBeCloseTo(3000);
+    expect(r.pitiPartial).toBe(false);
+  });
+
+  it("treats a property with no loan as NOI = cash flow", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: null, pitiComplete: false, hasLoan: false, inService: true });
+    expect(r.status === "ok" && r.monthly).toBeCloseTo(1200);
+    expect(r.status === "ok" && r.pitiPartial).toBe(false);
+  });
+
+  it("flags a loan with missing escrow figures as partial", () => {
+    const r = computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1000, pitiComplete: false, hasLoan: true, inService: true });
+    expect(r.status === "ok" && r.pitiPartial).toBe(true);
+  });
+
+  it("refuses to compute from too little history (e.g. one prorated move-in month)", () => {
+    const r = computeNetCashFlow({ trailingNoi: { ...noi, months: MIN_NCF_MONTHS - 1 }, monthlyPiti: 900, pitiComplete: true, hasLoan: true, inService: true });
+    expect(r.status).toBe("insufficient_history");
+  });
+
+  it("leaves out a property still in rehab even if it has holding-cost statements", () => {
+    expect(computeNetCashFlow({ trailingNoi: noi, monthlyPiti: 1641, pitiComplete: true, hasLoan: true, inService: false }).status).toBe("not_in_service");
+  });
+
+  it("reports no data when there are no PM statements", () => {
+    expect(computeNetCashFlow({ trailingNoi: undefined, monthlyPiti: 900, pitiComplete: true, hasLoan: true, inService: true }).status).toBe("no_data");
+  });
+});
+
+// Revised method (2026-12-21): Patrick flagged 1339 Division at −$1,449/mo
+// as implausible. These reproduce what drove it.
+describe("computeNoiFromRows: move-in month + big one-time repairs", () => {
+  const row = (ps: string, pe: string, group: string, category: string, amount: number) =>
+    ({ propertyId: "p1", group, category, amount, periodStart: ps, periodEnd: pe });
+
+  it("skips the partial move-in month when skipMoveInMonth is set", () => {
+    const rows = [
+      row("2026-07-01", "2026-07-31", "Income", "Rent Income", 592),             // prorated move-in
+      row("2026-07-01", "2026-07-31", "Operating Expense", "Leasing / Lease Renewal Fee", -1800),
+      row("2026-08-01", "2026-08-31", "Income", "Rent Income", 1800),
+      row("2026-08-01", "2026-08-31", "Operating Expense", "Management Fee", -153),
+    ];
+    const without = computeNoiFromRows(rows, { p1: "2026-07-22" }, { trailingMonths: 12 }).p1;
+    expect(without.months).toBe(2);
+    const withSkip = computeNoiFromRows(rows, { p1: "2026-07-22" }, { trailingMonths: 12, skipMoveInMonth: true }).p1;
+    expect(withSkip.months).toBe(1);
+    expect(withSkip.monthlyAvg).toBeCloseTo(1647);
+  });
+
+  it("keeps the in-service month itself when the service date is the 1st", () => {
+    const rows = [row("2026-08-01", "2026-08-31", "Income", "Rent Income", 1800)];
+    expect(computeNoiFromRows(rows, { p1: "2026-08-01" }, { skipMoveInMonth: true }).p1.months).toBe(1);
+  });
+
+  it("pulls single repairs at/above the threshold out of NOI and reports them", () => {
+    const rows = [
+      row("2026-10-01", "2026-10-31", "Income", "Rent Income", 1800),
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Repairs & Maintenance", -2640), // sewer re-pipe
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Repairs & Maintenance", -385),  // routine call
+      row("2026-10-01", "2026-10-31", "Operating Expense", "Utilities", -1200),             // not a repair category
+    ];
+    const r = computeNoiFromRows(rows, {}, { oneTimeRepairThreshold: 1000 }).p1;
+    expect(r.monthlyAvg).toBeCloseTo(1800 - 385 - 1200);
+    expect(r.oneTimeRepairs).toBeCloseTo(2640);
+    expect(r.oneTimeRepairCount).toBe(1);
   });
 });

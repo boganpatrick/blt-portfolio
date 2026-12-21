@@ -593,7 +593,13 @@ async function main() {
       // reads currentBalance, not originalAmount) treat this as a $0-debt,
       // full-equity property — wrong, caught by Patrick 2026-09-21.
       currentBalance: 144415, balanceAsOf: "2026-09-17",
-      notes: "Hard money purchase/rehab loan, per the signed National Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then (refi terms not yet known). No prepayment penalty. Confirmed against the FINAL signed ALTA settlement statement (file# 202600500, 9/17/2026): $180,646 loan = $144,415 funded at closing (= current_balance) + $36,231 construction holdback not yet drawn. If/when the holdback is drawn, current_balance should rise accordingly. Actual loan costs at closing (ALTA): doc prep $1,995 (term sheet quoted $2,495), valuation $995, NLF origination $1,354.85, Coast2Coast Mortgage broker origination $3,612.92 + processing $500, prepaid interest 9/17-10/1/2026 $765.74 — $9,223.51 total. Lender name is National Loan Funding LLC (per the ALTA, confirmed by Patrick 2026-12-21). Rehab budget is now $40,460 per Patrick's rehab plan (term sheet's own rehab-budget figure was $42,625) — see properties.rehabBudget.",
+      // No escrow on this hard money loan — BLT Wildcat pays these directly.
+      // Stored in the escrow fields so PITI/net cash flow include them.
+      // Insurance: American Modern vacant-dwelling policy, 9/17/2026-9/17/2027,
+      // $2,020.00/yr. Tax: Patrick's ~$2,500/yr estimate (2026-12-21), not a bill.
+      monthlyTaxEscrow: 208.33,
+      monthlyInsuranceEscrow: 168.33,
+      notes: "Taxes and insurance are paid directly, not escrowed. Insurance $168.33/mo = $2,020.00/yr American Modern vacant 1-family dwelling policy, 9/17/2026-9/17/2027 (615_Cherry_Noblesville_American_Modern_declarations_20260929.pdf). Property tax $208.33/mo = Patrick's ~$2,500/yr ESTIMATE (2026-12-21), replace with the real Hamilton County bill when available. Lender charges interest on the full $180,646 incl. the undrawn holdback (confirmed by Patrick 2026-12-21). Hard money purchase/rehab loan, per the signed National Loan Funding LLC term sheet (615_Cherry_Street-TermSheet-352758, 8/27/2026): 10.90% interest-only, 9-month term with a balloon payment at maturity — Patrick plans to rehab and refinance out before then (refi terms not yet known). No prepayment penalty. Confirmed against the FINAL signed ALTA settlement statement (file# 202600500, 9/17/2026): $180,646 loan = $144,415 funded at closing (= current_balance) + $36,231 construction holdback not yet drawn. If/when the holdback is drawn, current_balance should rise accordingly. Actual loan costs at closing (ALTA): doc prep $1,995 (term sheet quoted $2,495), valuation $995, NLF origination $1,354.85, Coast2Coast Mortgage broker origination $3,612.92 + processing $500, prepaid interest 9/17-10/1/2026 $765.74 — $9,223.51 total. Lender name is National Loan Funding LLC (per the ALTA, confirmed by Patrick 2026-12-21). Rehab budget is now $40,460 per Patrick's rehab plan (term sheet's own rehab-budget figure was $42,625) — see properties.rehabBudget.",
     },
     // Terms below are the ones we actually have on file so far — pulled from
     // the per-property tabs in BLT_Portfolio.xlsx (2026-08-31 pass). Only
@@ -622,13 +628,15 @@ async function main() {
       originalAmount: 150000,
       // The tab states a combined "monthly PTI" of $1,577 rather than
       // separate tax/insurance figures. Amortizing $150,000 @ 7.1759%/30yr
-      // gives P&I ≈ $1,015.74, so the $561.26 remainder is the real combined
-      // tax+insurance — stored in monthlyTaxEscrow since the fields don't
-      // split further; monthlyInsuranceEscrow stays null so the dashboard
-      // still (correctly) flags this as a partial breakdown even though the
-      // PITI total itself is accurate.
-      monthlyTaxEscrow: 561.26,
-      notes: "Rate/term/balance from BLT_Portfolio.xlsx '1139 Division St' tab, which also states a combined monthly PTI of $1,577 — the $561.26 in monthly_tax_escrow is that stated total minus computed P&I, i.e. real combined tax+insurance, not a true tax-only figure (the tab doesn't break it out further).",
+      // gives P&I ≈ $1,015.74, so $561.26 is the real combined escrow.
+      // Insurance is now known from the Steadily renewal declarations
+      // (2026-02-21 to 2027-02-21, $1,288.00/yr = $107.33/mo, first
+      // mortgagee Fay Servicing LLC, paid from escrow per Patrick
+      // 2026-12-21), so taxes are the remainder: $561.26 − $107.33 =
+      // $453.93. The PITI total is unchanged; it's now fully broken out.
+      monthlyTaxEscrow: 453.93,
+      monthlyInsuranceEscrow: 107.33,
+      notes: "Rate/term/balance from BLT_Portfolio.xlsx '1139 Division St' tab, which states a combined monthly PTI of $1,577 (P&I ≈ $1,015.74 + $561.26 escrow). Insurance escrow $107.33/mo = $1,288.00/yr Steadily (Obsidian Insurance) dwelling policy OB3-IN-20630592-01, 2/21/2026-2/21/2027, per 1139_Division_Noblesville_Steadily_declarations_20260221.pdf; first mortgagee/servicer Fay Servicing LLC, loan #0050077279. Tax escrow $453.93/mo is the remainder of the $561.26 (derived, not from a tax bill).",
     },
     {
       propertyId: wash1611.id, currentBalance: 104800, prepayPenaltyTerms: "3-2-1 year/% penalty",

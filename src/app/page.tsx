@@ -7,12 +7,14 @@ import { isNull } from "drizzle-orm";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageNav";
 import {
-  getCurrentRentByProperty, getNoiByProperty, computePropertyMetrics,
+  getCurrentRentByProperty, getNoiByProperty, getTrailingNoiByProperty, computePropertyMetrics, computeNetCashFlow,
   monthlyPrincipalAndInterest, getHouseholdPctByEntity, resolveCurrentRent, computeMetricWarnings,
-  METRIC_TOOLTIPS, type PropertyMetrics,
+  METRIC_TOOLTIPS, MIN_NCF_MONTHS, type PropertyMetrics, type NetCashFlow,
 } from "@/lib/metrics";
 
 export const dynamic = "force-dynamic";
+
+type PortfolioRowBase = { entity?: { id: string }; netCashFlow: NetCashFlow };
 
 async function getPortfolio() {
   const allProperties = await db.select().from(properties);
@@ -32,6 +34,7 @@ async function getPortfolio() {
   const allLeases = await db.select().from(leases);
   const pmRentByProperty = await getCurrentRentByProperty();
   const noiByProperty = await getNoiByProperty();
+  const trailingNoiByProperty = await getTrailingNoiByProperty(12);
 
   const entityById = Object.fromEntries(allEntities.map((e) => [e.id, e]));
   const pmById = Object.fromEntries(allPms.map((p) => [p.id, p]));
@@ -98,8 +101,12 @@ async function getPortfolio() {
 
     const metrics: PropertyMetrics = computePropertyMetrics({ property: p, loan, noi: noiByProperty[p.id], underwriting });
     const warnings = computeMetricWarnings({ property: p, loan, metrics });
+    const netCashFlow: NetCashFlow = computeNetCashFlow({
+      trailingNoi: trailingNoiByProperty[p.id], monthlyPiti, pitiComplete, hasLoan: !!loan?.currentBalance,
+      inService: p.status !== "rehab" && p.status !== "under_contract",
+    });
 
-    return { property: p, entity, loan, pm, underwriting, equity, currentRent, rentIsEstimate, rentSource, monthlyPiti, pitiComplete, metrics, warnings, doorCount };
+    return { property: p, entity, loan, pm, underwriting, equity, currentRent, rentIsEstimate, rentSource, monthlyPiti, pitiComplete, metrics, warnings, doorCount, netCashFlow };
   });
 
   // "under_contract" properties are pending acquisitions, not real estate
@@ -131,14 +138,31 @@ async function getPortfolio() {
   }, 0);
   const householdEquity = householdValue - householdDebt;
 
-  return { rows, rentalRows, pendingRows, totalDoors, totalValue, totalDebt, totalEquity, householdValue, householdDebt, householdEquity };
+  // Net cash flow rollup — only properties with enough PM statement history
+  // (see computeNetCashFlow). Everything else is counted and named so the
+  // total never silently implies it covers the whole portfolio.
+  const ncfRows = rentalRows.filter((r) => r.netCashFlow.status === "ok");
+  const ncfMonthly = (r: PortfolioRowBase) => (r.netCashFlow.status === "ok" ? r.netCashFlow.monthly : 0);
+  const totalNcfMonthly = ncfRows.reduce((sum, r) => sum + ncfMonthly(r), 0);
+  const householdNcfMonthly = ncfRows.reduce((sum, r) => {
+    const pct = r.entity ? (householdPctByEntity[r.entity.id] ?? 100) : 100;
+    return sum + ncfMonthly(r) * (pct / 100);
+  }, 0);
+  const ncfExcluded = rentalRows.filter((r) => r.netCashFlow.status !== "ok");
+  const ncfAnyPartial = ncfRows.some((r) => r.netCashFlow.status === "ok" && r.netCashFlow.pitiPartial);
+  const ncfAnyAnnualized = ncfRows.some((r) => r.netCashFlow.status === "ok" && r.netCashFlow.months < 12);
+
+  return {
+    rows, rentalRows, pendingRows, totalDoors, totalValue, totalDebt, totalEquity, householdValue, householdDebt, householdEquity,
+    totalNcfMonthly, householdNcfMonthly, ncfIncludedCount: ncfRows.length, ncfExcluded, ncfAnyPartial, ncfAnyAnnualized,
+  };
 }
 
 // ---------- Properties table sorting (server-rendered via ?sort=&dir=,
 // no client JS needed — clicking a header just navigates with new query
 // params). Defaults to acquisition date, most recent first.
 type PortfolioRow = Awaited<ReturnType<typeof getPortfolio>>["rentalRows"][number];
-const SORT_KEYS = ["address", "entity", "status", "pm", "purchased", "value", "debt", "equity", "rent", "caprate"] as const;
+const SORT_KEYS = ["address", "entity", "status", "pm", "purchased", "value", "debt", "equity", "rent", "piti", "ncf"] as const;
 type SortKey = typeof SORT_KEYS[number];
 type SortDir = "asc" | "desc";
 const DEFAULT_SORT: SortKey = "purchased";
@@ -155,7 +179,8 @@ function sortValue(row: PortfolioRow, key: SortKey): string | number {
     case "debt": return row.loan?.currentBalance ?? -Infinity;
     case "equity": return row.equity ?? -Infinity;
     case "rent": return row.currentRent ?? -Infinity;
-    case "caprate": return row.metrics.capRate ?? -Infinity;
+    case "piti": return row.monthlyPiti ?? -Infinity;
+    case "ncf": return row.netCashFlow.status === "ok" ? row.netCashFlow.monthly : -Infinity;
   }
 }
 
@@ -199,9 +224,14 @@ function fmt(n: number | null | undefined) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 }
 
-function pct(n: number | null | undefined) {
-  if (n === null || n === undefined) return "—";
-  return `${(n * 100).toFixed(1)}%`;
+function monthLabel(ym: string | null | undefined) {
+  if (!ym) return "";
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function cashFlowClass(n: number) {
+  return n < 0 ? "text-red-700" : "text-emerald-700";
 }
 
 const statusLabel: Record<string, string> = {
@@ -227,7 +257,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const sortKey: SortKey = (SORT_KEYS as readonly string[]).includes(sp.sort ?? "") ? (sp.sort as SortKey) : DEFAULT_SORT;
   const sortDir: SortDir = sp.dir === "asc" || sp.dir === "desc" ? sp.dir : DEFAULT_DIR;
 
-  const { rentalRows, pendingRows, totalDoors, totalValue, totalDebt, totalEquity, householdValue, householdDebt, householdEquity } = await getPortfolio();
+  const {
+    rentalRows, pendingRows, totalDoors, totalValue, totalDebt, totalEquity, householdValue, householdDebt, householdEquity,
+    totalNcfMonthly, householdNcfMonthly, ncfIncludedCount, ncfExcluded, ncfAnyPartial, ncfAnyAnnualized,
+  } = await getPortfolio();
+  const ncfLatestMonth = rentalRows.reduce<string | null>(
+    (max, r) => (r.netCashFlow.status === "ok" && r.netCashFlow.lastMonth && (!max || r.netCashFlow.lastMonth > max) ? r.netCashFlow.lastMonth : max),
+    null,
+  );
+  const ncfFootnote = [
+    `Based on ${ncfIncludedCount} of ${rentalRows.length} properties, using PM statements through ${monthLabel(ncfLatestMonth) || "—"}`,
+    ncfExcluded.length > 0
+      ? `; not counted yet: ${ncfExcluded.map((r) => `${r.property.address} (${
+        r.netCashFlow.status === "insufficient_history"
+          ? `only ${r.netCashFlow.months} full mo since placed in service, need ${MIN_NCF_MONTHS}`
+          : r.netCashFlow.status === "not_in_service" ? "still in rehab" : "no PM statements"
+      })`).join(", ")}`
+      : "",
+    ".",
+    ncfAnyAnnualized ? " Properties with less than a year of statements are annualized from what's on file." : "",
+    ncfAnyPartial ? " ⚠ Some loans are missing an escrow figure, so those properties' cash flow is overstated (see flagged rows)." : "",
+  ].join("");
   const sortedRentalRows = sortRows(rentalRows, sortKey, sortDir);
   const hasOutsidePartner = Math.round(householdEquity) !== Math.round(totalEquity);
 
@@ -239,7 +289,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         {/* Rollup — whole-portfolio totals (100% of every property) */}
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-500">Total Portfolio (100%)</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-lg border border-zinc-200 bg-white p-4">
               <div className="text-xs uppercase tracking-wide text-zinc-500">Rental Properties</div>
               <div className="mt-1 text-2xl font-semibold">{rentalRows.length}</div>
@@ -257,7 +307,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               <div className="text-xs uppercase tracking-wide text-zinc-500">Portfolio Equity</div>
               <div className="mt-1 text-2xl font-semibold text-emerald-700">{fmt(totalEquity)}</div>
             </div>
+            <div className="rounded-lg border border-zinc-200 bg-white p-4" title={METRIC_TOOLTIPS.netCashFlow}>
+              <div className="text-xs uppercase tracking-wide text-zinc-500">Net Cash Flow (12 mo)</div>
+              <div className={`mt-1 text-2xl font-semibold ${cashFlowClass(totalNcfMonthly)}`}>{fmt(totalNcfMonthly * 12)}</div>
+              <div className="text-xs font-normal text-zinc-400">{fmt(totalNcfMonthly)}/mo avg</div>
+            </div>
           </div>
+          <p className="mt-2 text-xs text-zinc-500">Net cash flow = rent minus routine operating expenses minus the full mortgage payment (PITI). Big one-time repairs ($1,000+ each) are left out and listed per property. {ncfFootnote}</p>
         </section>
 
         {/* Household share — same totals, weighted by Patrick & Gina's actual
@@ -267,7 +323,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             whole-portfolio totals above. */}
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-emerald-700">Patrick &amp; Gina&apos;s Share</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
               <div className="text-xs uppercase tracking-wide text-zinc-500">Value</div>
               <div className="mt-1 text-2xl font-semibold">{fmt(householdValue)}</div>
@@ -279,6 +335,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
               <div className="text-xs uppercase tracking-wide text-zinc-500">Equity</div>
               <div className="mt-1 text-2xl font-semibold text-emerald-700">{fmt(householdEquity)}</div>
+            </div>
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4" title={METRIC_TOOLTIPS.netCashFlow}>
+              <div className="text-xs uppercase tracking-wide text-zinc-500">Net Cash Flow (12 mo)</div>
+              <div className={`mt-1 text-2xl font-semibold ${cashFlowClass(householdNcfMonthly)}`}>{fmt(householdNcfMonthly * 12)}</div>
+              <div className="text-xs font-normal text-zinc-400">{fmt(householdNcfMonthly)}/mo avg</div>
             </div>
           </div>
           {hasOutsidePartner && (
@@ -311,12 +372,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                   <SortableHeader label="Debt" sortKey="debt" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.debt} />
                   <SortableHeader label="Equity" sortKey="equity" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.equity} />
                   <SortableHeader label="Monthly Rent" sortKey="rent" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.monthlyRent} />
-                  <SortableHeader label="Cap Rate" sortKey="caprate" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.capRate} />
+                  <SortableHeader label="Monthly PITI" sortKey="piti" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.monthlyPiti} />
+                  <SortableHeader label="Net Cash Flow" sortKey="ncf" currentSort={sortKey} currentDir={sortDir} align="right" title={METRIC_TOOLTIPS.netCashFlow} />
                   <th className="px-4 py-2"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {sortedRentalRows.map(({ property, entity, loan, pm, equity, currentRent, rentSource, metrics, warnings }) => (
+                {sortedRentalRows.map(({ property, entity, loan, pm, equity, currentRent, rentSource, monthlyPiti, pitiComplete, netCashFlow, warnings }) => (
                   <Link key={property.id} href={`/property/${property.id}`} className="table-row hover:bg-zinc-50">
                     <td className="px-4 py-2 font-medium">
                       {warnings.length > 0 && (
@@ -352,8 +414,28 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                       {rentSource === "lease" && <div className="text-xs font-normal text-zinc-400">lease</div>}
                     </td>
                     <td className="px-4 py-2 text-right">
-                      {pct(metrics.capRate)}
-                      {metrics.noiIsProjected && metrics.capRate !== null && <div className="text-xs font-normal text-amber-600">projected</div>}
+                      {loan?.currentBalance ? fmt(monthlyPiti) : <span className="text-zinc-400">no loan</span>}
+                      {loan?.currentBalance && !pitiComplete && monthlyPiti !== null && <div className="text-xs font-normal text-amber-600">partial</div>}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      {netCashFlow.status === "ok" ? (
+                        <>
+                          <span className={`font-medium ${cashFlowClass(netCashFlow.monthly)}`}>{fmt(netCashFlow.monthly)}/mo</span>
+                          <div className="text-xs font-normal text-zinc-400">
+                            {fmt(netCashFlow.annual)} / yr{netCashFlow.months < 12 ? ` · ${netCashFlow.months} mo data` : ""}
+                          </div>
+                          {netCashFlow.oneTimeRepairs >= 1 && (
+                            <div className="text-xs font-normal text-zinc-400">excl. {fmt(netCashFlow.oneTimeRepairs)} big repairs</div>
+                          )}
+                          {netCashFlow.pitiPartial && <div className="text-xs font-normal text-amber-600">PITI partial</div>}
+                        </>
+                      ) : netCashFlow.status === "insufficient_history" ? (
+                        <span className="text-xs text-zinc-400">{netCashFlow.months} mo data, need {MIN_NCF_MONTHS}</span>
+                      ) : netCashFlow.status === "not_in_service" ? (
+                        <span className="text-xs text-zinc-400">in rehab</span>
+                      ) : (
+                        <span className="text-xs text-zinc-400">no PM statements</span>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-right text-zinc-300">&rsaquo;</td>
                   </Link>
