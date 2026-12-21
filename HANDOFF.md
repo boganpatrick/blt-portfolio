@@ -46,6 +46,11 @@ Asked for by Patrick 2026-12-21 ("net cash flow is an important metric going for
   table: Cap Rate column removed (still on each property page), replaced by sortable Monthly PITI
   and Net Cash Flow columns. "PITI partial" flags a loan missing an escrow figure, which makes that
   property's cash flow overstated.
+- **615 Cherry taxes + insurance** (paid directly, no escrow on the hard money loan; stored in the
+  escrow fields so PITI includes them): insurance $168.33/mo ($2,020/yr American Modern vacant
+  dwelling policy, 9/17/2026-9/17/2027), tax $208.33/mo = Patrick's ~$2,500/yr ESTIMATE (replace with
+  the real bill). Lender charges interest on the full $180,646 (Patrick confirmed). PITI now ≈ $2,018.
+  Prod patched with `prod-patches/2026-12-21_615_cherry_tax_insurance.mjs`.
 - **1139 Division escrow split** (Patrick uploaded the Steadily renewal declarations 2026-12-21; insurance
   is paid from escrow): the $561.26 combined escrow is now insurance $107.33/mo ($1,288/yr, policy
   2/21/2026-2/21/2027) + taxes $453.93/mo (the remainder). PITI total unchanged at $1,577; the
