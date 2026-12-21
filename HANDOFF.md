@@ -1,4 +1,4 @@
-# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-09-22, twenty-fifth pass)
+# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-seventh pass)
 
 > **App name**: Patrick named this app "RPM" (Rental Property Management) on
 > 2026-09-20, then renamed it to "REPP" (Real Estate Portfolio Performance)
@@ -25,6 +25,46 @@
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
 
+## Twenty-seventh pass: 1339 Division St refi entered; B2 Partners refi distribution (stack split) recorded
+
+- **1339 Division St's cash-out refi closed 10/13/2026** (AmWest Funding
+  Corp via broker Coast2Coast Mortgage; Meridian Title file 26-20819;
+  `1339_Division_Noblesville_alta_stmt_20261013.pdf`, then the full
+  121-page closing package `1339_Division_Noblesville_full_closing_package_20261013.pdf`,
+  both uploaded by Patrick 2026-12-21). Confirmed from the Closing
+  Disclosure (pkg p.10), Note (p.23) and Prepayment Penalty Note Addendum
+  (pp.27-28): $139,800, 6.125% fixed, 30 years, conventional (business
+  purpose), P&I $849.44/mo, escrows $89.91/mo taxes + $90.75/mo insurance,
+  prepay penalty 5/4/3/2/1% of the amount prepaid in years 1-5 (CD: as high
+  as $6,990). Net proceeds $130,721.42. The package is a scan with no text
+  layer: find pages by rendering the top strip of each page (pdftoppm)
+  rather than OCRing all 121 (tesseract took ~1.5 min/page here).
+- **1339's value updated to the $233,000 refi appraisal** (CD "Appraised
+  Prop. Value", as of 2026-10-13), replacing the $202,000 Zillow figure.
+- **B2 Partners refi distribution recorded**, from Patrick's 12/17/2026
+  email to Yvonne (Dean Dorton, B2's CPA), which Mike replied "looks good"
+  to: Acquisition Stack (Mike) $142,476.72 = 65.89%, Rehab Stack
+  (Household) $73,750.82 = 34.11%, applied to $130,046.42 (net proceeds
+  less a $675 appraisal B2 paid pre-closing) = Mike $85,690.23, Patrick
+  $22,178.10, Gina $22,178.09. **Not paid yet**: Patrick asked the CPA
+  whether to pay out in 2026 or after 1/1/2027. When it's paid, flip
+  `status` to `"paid"` in `src/lib/b2-refi-distributions.ts`.
+  - Stored as a typed constant in `src/lib/b2-refi-distributions.ts`, not
+    a DB table: it's a one-time, member-agreed record, and this avoids a
+    production schema change. A vitest suite
+    (`src/lib/__tests__/b2-refi-distributions.test.ts`) checks the figures
+    tie out (lines sum to stack totals, payouts sum to cash available, each
+    side's payout matches its stack share to the cent).
+  - Shown on `/b2-partners` in a new "Refinance Distributions" section.
+    These agreed stacks include items the QBO-derived Capital Stack table
+    doesn't (vacant holding costs, mileage, refi costs paid pre-closing),
+    so the two tables intentionally don't match. 1339 now follows the
+    standard 50/50 split.
+- **Production patched 2026-12-21** from a cloud session with
+  `prod-patches/2026-12-21_1339_division_refi_loan.mjs` (backup JSON in project files
+  `prod-backups/`); prod rows verified to match this seed. The distribution section
+  ships with the code and needs no DB change.
+
 ## 2026-12-20 pass: 615 Cherry St final closing statement + rehab plan
 
 - **Final ALTA settlement statement on file** (`615_Cherry_Noblesville_ALTA_statement_20260917.pdf`,
@@ -45,12 +85,10 @@
   budget, summing exactly to $40,460. Cherry was removed from
   `scripts/extract_vare_renovation.py` since that extractor ignores the Actuals column.
   The property page's amber section now reads "Planned / Remaining Rehab".
-- **Production NOT patched from this session**: the cloud sandbox can't reach
-  `*.turso.io`. The patch script is at
-  `/mnt/project-files/repp-patches/cherry_615_patch_20261220.mjs` (project files, not
-  the repo). It backs up Cherry's rows to JSON, updates the property/loan/underwriting
-  rows, deletes the 35 superseded 20260815 draft rows, and inserts the 26 new ones.
-  Tested against a local DB and safe to re-run. Run it once with Turso env vars set.
+- **Production patched 2026-12-21** from a cloud session (Turso now reachable) with
+  `/mnt/project-files/repp-patches/cherry_615_patch_20261220.mjs`; backup JSON in
+  project files `prod-backups/`. Prod rows verified to match this seed; the loan note was
+  then synced to the final "National Loan Funding LLC" wording.
 - Still open: refi terms for the bridge loan (balloon ~June 2027).
 
 ## Twenty-sixth pass: fixed CapEx History showing draft VARE estimates as done spend; corrected 808 Maumee's rehab total
@@ -1274,10 +1312,7 @@ replacement for it. Not started.
   notes, not a closing doc); confirm 1611 S. Washington and 738 S.
   Washington's loans (currently VARE-underwriting-file figures) against
   actual mortgage statements when convenient; and 1339 Division St's
-  cash-out refi, in process and expected to close within ~30 days of
-  2026-08-31 — once it closes, needs real loan terms plus the Mike-split
-  worked out per the B2 Partners stack method (Patrick flagged this as
-  something QBO should help with).
+  refi is fully entered and confirmed (twenty-seventh pass).
 - Monthly Rent shown as "est." (738 S. Washington, 2000 S Buckeye, 4076 S
   450 E, 225 S Kingston) is a VARE underwriting projection, not a signed
   lease — replace with real lease data as it's entered. 808 Maumee, 1137

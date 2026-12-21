@@ -314,7 +314,9 @@ async function main() {
     propertyType: "SFH 2/2", status: "leased",
     purchasePrice: 140000, purchaseDate: "2025-10-01",
     rehabCompleteDate: "2026-07-01", putIntoServiceDate: "2026-07-22",
-    currentEstValue: 202000, currentValueSource: "zillow",
+    // Value from the refi appraisal on the 10/13/2026 Closing Disclosure
+    // (was $202,000 Zillow).
+    currentEstValue: 233000, currentValueSource: "appraisal (Oct 2026 refi)", currentValueAsOf: "2026-10-13",
     notes: "Was mid-rehab as of Dec 2025 portfolio snapshot; rehab completed and leased starting 7/22/2026 per lease on file.",
   });
 
@@ -723,17 +725,20 @@ async function main() {
       notes: "Rate/term/loan amount/tax/insurance/prepay terms from the actual closing package (808_Maumee_Kokomo_Bello_Cake_Mortgage_Meridian_closing_package_20260626.pdf). Confirmed, not an estimate — the cash-out refi VARE_808_Maumee_Kokomo_20260627.xlsx projected has now actually closed.",
     },
     {
-      // Still cash-financed as of this pass — the cash-out refi Patrick
-      // described is in process (expected to close within ~30 days of
-      // 2026-08-31) but hasn't closed yet, so no loan row terms here yet.
-      // Property tax updated to the real figure off the original purchase's
-      // ALTA settlement statement ($1,274.86/yr per the county tax
-      // proration line — likely to change once the county reassesses post-
-      // sale, but still more grounded than VARE's $2,500/yr guess).
-      // Insurance stays the VARE Inputs figure — no better source yet.
+      // Cash-out refi closed 10/13/2026 (AmWest Funding Corp, via broker
+      // Coast2Coast Mortgage; Meridian Title file 26-20819), disbursed
+      // 10/14/2026. Terms from the full closing package's Closing
+      // Disclosure and Note: $139,800, 6.125% fixed, 30 years, P&I
+      // $849.44/mo; escrows $89.91/mo taxes + $90.75/mo insurance ($180.66
+      // total). Prepayment penalty addendum: 5/4/3/2/1% of the amount
+      // prepaid in years 1-5 (CD: as high as $6,990).
       propertyId: division1339.id,
-      monthlyTaxEscrow: 1274.86 / 12, monthlyInsuranceEscrow: 85.42,
-      notes: "Cash purchase (1339_Division_Noblesville_ALTA_settlement_20251001.pdf — no loan listed). Property tax ($1,274.86/yr) is the pre-sale county tax proration from that settlement statement; may rise after reassessment. Insurance ($85.42/mo) still from VARE_1339_Division_Noblesville_20260730.xlsx, no better source yet. A cash-out refi is in progress, expected to close within ~30 days of 2026-08-31 — once it does, this needs real loan terms and the resulting proceeds split with Mike per the B2 Partners stack method." },
+      lender: "AmWest Funding Corp", loanType: "conventional (cash-out refi)", prepayPenaltyTerms: "5/4/3/2/1% of amount prepaid in years 1-5 (as high as $6,990)",
+      originalAmount: 139800, originationDate: "2026-10-13",
+      rate: 0.06125, termMonths: 360,
+      currentBalance: 139800, balanceAsOf: "2026-10-13",
+      monthlyTaxEscrow: 89.91, monthlyInsuranceEscrow: 90.75,
+      notes: "Cash-out refi closed 10/13/2026 with AmWest Funding Corp. Rate (6.125% fixed), 30-year term, P&I ($849.44/mo), escrows (taxes $89.91/mo, insurance $90.75/mo) and the 5/4/3/2/1 prepayment penalty are confirmed from the Closing Disclosure and Note in 1339_Division_Noblesville_full_closing_package_20261013.pdf. Net proceeds to B2 Partners: $130,721.42 (received 10/16), to be distributed per the B2 capital stack method (agreed Dec 2026, payout timing pending CPA advice); see src/lib/b2-refi-distributions.ts." },
   ]);
 
   // ---------- Underwriting model (from VARE files) ----------
@@ -843,14 +848,9 @@ async function main() {
       pmFeePct: 0.09,
       projectedYear1CashFlow: -1345.23,
       projectedYear1TotalReturn: 50522.18,
-      // Still cash-financed as of this pass — a cash-out refi is in process
-      // (expected to close within ~30 days of 2026-08-31; see loans table
-      // note) but hasn't closed yet, so this file's projected refi terms
-      // (Loan Amount $156,000 @ 7%/30yr) stay here as a plan, not in loans.
-      // Real property tax now in loans.monthlyTaxEscrow from the original
-      // purchase's ALTA settlement statement, more grounded than this
-      // file's $2,500/yr guess.
-      notes: "Projects a future refi at $156,000 / 7% / 30yr — not entered into the loans table since no loan has actually closed on this property yet (still the original cash acquisition); a cash-out refi is in progress and expected to close within ~30 days. Once it closes, proceeds need to be split with Mike per the B2 Partners stack method (Patrick flagged this needs refining — should be derivable from QBO).",
+      // This file's projected refi ($156,000 @ 7%/30yr) was the plan; the
+      // real refi closed 10/13/2026 at $139,800 (see the loans table).
+      notes: "Projected a refi at $156,000 / 7% / 30yr. The actual cash-out refi closed 10/13/2026 at $139,800 with AmWest Funding Corp (see the loans table); proceeds go to Mike and the Household per the B2 Partners stack method (agreed Dec 2026, payout timing pending; src/lib/b2-refi-distributions.ts).",
     },
     {
       propertyId: kingston.id,
