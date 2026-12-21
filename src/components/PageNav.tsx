@@ -6,12 +6,13 @@ const links = [
   { href: "/llc-performance", label: "LLC Performance" },
   { href: "/b2-partners", label: "B2 Partners" },
   { href: "/pm-statements", label: "PM Statements" },
+  { href: "/report", label: "Advisor Report" },
   { href: "/backlog", label: "Backlog" },
 ];
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <header className="border-b border-zinc-200 bg-white">
+    <header className="border-b border-zinc-200 bg-white print:hidden">
       <div className="mx-auto flex max-w-6xl items-start justify-between px-6 py-5">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>

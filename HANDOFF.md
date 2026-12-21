@@ -1,4 +1,4 @@
-# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, twenty-ninth pass)
+# REPP (Real Estate Portfolio Performance) — handoff notes (updated 2026-12-21, thirtieth pass)
 
 > **App name**: Patrick named this app "RPM" (Rental Property Management) on
 > 2026-09-20, then renamed it to "REPP" (Real Estate Portfolio Performance)
@@ -24,6 +24,24 @@
 > (3) if a column addition is genuinely simple, just run the `ALTER TABLE`
 > yourself instead of trusting drizzle-kit's diff. Don't skip this because
 > "it's just adding a column" — that's exactly what went wrong last time.
+
+## Thirtieth pass: Advisor Report (Menu → Advisor Report, `/report`)
+
+Asked for by Patrick 2026-12-21: the dashboard for just Patrick + Gina, to hand their financial
+advisor at their annual check-in. Not merged until Patrick approves the preview.
+
+- **Same numbers as the dashboard**: `getPortfolio()` moved unchanged from `src/app/page.tsx` to
+  `src/lib/portfolio.ts` (now also returns `householdPctByEntity`); both pages call it, so the
+  report's totals always match the dashboard's "Patrick & Gina's Share" row.
+- **Everything is the household share**: 100% for every LLC except B2 Partners (50%, "Mike Bogan
+  50%" shown on the LLC row, ½ badge on each B2 property and loan). Sections: at-a-glance tiles,
+  holdings by LLC, property by property (whole-property value/loan/equity + "our" equity and net
+  cash flow), mortgages (lender, rate, type, maturity = origination + term), "Things to know"
+  (rehabs, the 615 Cherry bridge-loan due date, pending B2 refi payout, properties not in cash
+  flow yet), and a plain-English methodology footnote. Under-contract properties are listed only as
+  a note and never counted. Primary residence never appears (not in the data; same filter as dashboard).
+- **Print**: "Print / Save as PDF" button; print CSS hides the app header and button, prints
+  landscape letter, 3 pages (summary + LLCs / properties / mortgages + notes).
 
 ## Twenty-ninth pass: Net Cash Flow + Monthly PITI on the main dashboard; Cap Rate moved off it
 
