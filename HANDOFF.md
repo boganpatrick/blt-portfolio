@@ -54,6 +54,8 @@
   a label for either number.
 - 110-112 S Buckeye now assigned to CRM Properties (Patrick confirmed 2026-12-21),
   start 2026-10-01 = first CRM statement period; added in seed.ts and patched in prod.
+  615 Cherry likewise assigned to CRM (Patrick confirmed), start 2026-09-21 = first
+  CRM-paid utility period on the Wildcat statements.
 - Worth Patrick's eyes: B2 Sep has a $7,200 owner contribution
   ("sewer work", 1339 Division) and Oct/Nov a -$1,200/+$1,200 "Plumbing Issues" rent
   adjustment at 1339 Division; both imported as-is.

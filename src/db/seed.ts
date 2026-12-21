@@ -386,7 +386,9 @@ async function main() {
     { propertyId: division1339.id, pmId: crm.id, startDate: "2025-10-01" },
     // Confirmed by Patrick 2026-12-21. Start date = first CRM (BLT Flats) statement period on Rentvine.
     { propertyId: buckeyeBldg.id, pmId: crm.id, startDate: "2026-10-01", notes: "CRM manages for BLT Flats LLC; start date approximated from first CRM statement (Oct 2026)." },
-    // wayneSt: no PM (family arrangement); cherry615: mid-rehab, no PM/tenant lined up yet.
+    // Confirmed by Patrick 2026-12-21. Start = first CRM-paid utility period (Electric 9/21/26) on the Wildcat statement.
+    { propertyId: cherry615.id, pmId: crm.id, startDate: "2026-09-21", notes: "CRM manages for BLT Wildcat LLC (still mid-rehab); start date approximated from first CRM-paid utility bill." },
+    // wayneSt: no PM (family arrangement).
   ]);
 
   // ---------- Units + Leases (from actual lease documents on file) ----------
