@@ -72,6 +72,11 @@ function addressKey(s: string) {
     .replace(/\bdr\.?\b/g, "dr")
     .replace(/\bave\.?\b/g, "ave")
     .replace(/\brd\.?\b/g, "")
+    .replace(/\bstreet\b/g, "st")
+    .replace(/\bdrive\b/g, "dr")
+    // Spelled-out directions ("112 South Buckeye Street" on Rentvine) get
+    // shortened so the single-letter strip below catches them too.
+    .replace(/\b(north|south|east|west)\b/g, (d) => d[0])
     // Direction words are inconsistently present/positioned across sources
     // ("225 S Kingston" in the seed vs "225 Kingston Rd" on a PM
     // statement), so drop them entirely rather than try to align order.
@@ -171,6 +176,12 @@ async function main() {
     // like "1339 Division St." vs seed's "1339 Division St"
     for (const [pKey, prop] of propByKey) {
       if (key.startsWith(pKey) || pKey.startsWith(key)) return prop;
+    }
+    // A multi-address property stored as a range ("110-112 S. Buckeye St")
+    // also matches a PM label for either number ("112 South Buckeye Street").
+    for (const [pKey, prop] of propByKey) {
+      const m = pKey.match(/^(\d+)-(\d+) (.+)$/);
+      if (m && (key === `${m[1]} ${m[3]}` || key === `${m[2]} ${m[3]}`)) return prop;
     }
     return null;
   }
